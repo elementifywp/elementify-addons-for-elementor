@@ -1,5 +1,4 @@
-// Styles
-import '../sass/main.scss';
+// Styles are built separately from assets/src/css/main.scss.
 
 (function ($) {
 	'use strict';
@@ -11,7 +10,7 @@ import '../sass/main.scss';
 		$('body').on(
 			'click.onWrapperLink',
 			'[data-elementify-wrapper-link]',
-			function (event) {
+			function () {
 				// Prevent multiple rapid clicks
 				if (wrapperLinkHandler) {
 					clearTimeout(wrapperLinkHandler);
@@ -21,6 +20,7 @@ import '../sass/main.scss';
 				const data = $wrapper.data('elementify-wrapper-link');
 
 				if (!data?.url) {
+					// eslint-disable-next-line no-console -- Tells the site builder why the link does nothing.
 					console.warn(
 						'Elementify: Missing URL data for wrapper link'
 					);
@@ -31,12 +31,12 @@ import '../sass/main.scss';
 				try {
 					new URL(data.url);
 				} catch (e) {
+					// eslint-disable-next-line no-console -- Tells the site builder why the link does nothing.
 					console.warn('Elementify: Invalid URL format', data.url);
 					return;
 				}
 
 				wrapperLinkHandler = setTimeout(() => {
-					const id = $wrapper.data('id') || `wrapper-${Date.now()}`;
 					const anchor = document.createElement('a');
 
 					anchor.href = data.url;

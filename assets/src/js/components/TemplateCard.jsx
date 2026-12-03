@@ -21,14 +21,7 @@ const TemplateCard = ({
 	importingId,
 	isImporting,
 }) => {
-	const {
-		id,
-		thumbnail,
-		title,
-		tags = [],
-		is_pro: isPro,
-		url: previewUrl,
-	} = template;
+	const { id, thumbnail, title, tags = [], is_pro: isPro } = template;
 
 	const isCurrentImporting = importingId === id;
 	const isDisabled = isImporting && !isCurrentImporting;

@@ -1,13 +1,13 @@
 import { __ } from '@wordpress/i18n';
 
-import { useState } from 'react';
+import { useState } from '@wordpress/element';
 import classNames from 'classnames';
 import {
 	ResponsiveIframeViewer,
 	ViewportSize,
 } from 'react-responsive-iframe-viewer';
 
-const IframePreview = ({ data, setPreviewLoading }) => {
+const IframePreview = ({ data }) => {
 	const [viewport, setViewport] = useState(ViewportSize.desktop);
 
 	// Use values from props with sensible fallbacks

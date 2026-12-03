@@ -1,23 +1,31 @@
 {
+	"root": true,
 	"extends": [
 		"plugin:@wordpress/eslint-plugin/recommended"
 	],
-	"parserOptions": {
-		"ecmaVersion": 6,
-		"ecmaFeatures": {
-			"jsx": true
-		},
-		"sourceType": "module"
-	},
 	"globals": {
 		"wp": false,
 		"hm": false,
-		"_": false
+		"_": false,
+		"elementor": "readonly",
+		"elementorFrontend": "readonly",
+		"$e": "readonly",
+		"Typed": "readonly"
 	},
 	"env": {
 		"es6": true,
 		"browser": true,
 		"node": true,
 		"jquery": true
+	},
+	"settings": {
+		"import/resolver": {
+			"node": {
+				"extensions": [
+					".js",
+					".jsx"
+				]
+			}
+		}
 	}
 }

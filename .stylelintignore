@@ -1,0 +1,6 @@
+## Ignore build, dependency and third-party directories
+/build
+/assets/build
+/assets/src/libraries
+/node_modules
+/vendor

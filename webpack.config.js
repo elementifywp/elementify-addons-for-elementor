@@ -1,210 +1,180 @@
 /**
- * Webpack configuration file.
+ * Webpack configuration.
  *
+ * Follows the Elementify Framework layout: two configs extending
+ * @wordpress/scripts, written to assets/build/{js,css} as [name] (no hashes).
+ *
+ * - `styles`  builds every top-level assets/src/css/*.{css,scss} file
+ *             (partials live in subfolders), plus its -rtl.css twin.
+ * - `scripts` builds the JS entries below; CSS is never bundled into JS.
+ *
+ * Files in assets/src/libraries are copied verbatim and never minified.
  */
 
-const defaultConfig = require("@wordpress/scripts/config/webpack.config");
-const RemoveEmptyScriptsPlugin = require("webpack-remove-empty-scripts");
-const CopyPlugin = require("copy-webpack-plugin");
-const RtlCssPlugin = require("rtlcss-webpack-plugin");
-const MiniCssExtractPlugin = require("mini-css-extract-plugin");
-const CssMinimizerPlugin = require("css-minimizer-webpack-plugin");
-const TerserPlugin = require("terser-webpack-plugin");
-const path = require("path");
+/**
+ * External dependencies
+ */
+const fs = require('fs');
+const path = require('path');
+const CssMinimizerPlugin = require('css-minimizer-webpack-plugin');
+const RemoveEmptyScriptsPlugin = require('webpack-remove-empty-scripts');
+const CopyPlugin = require('copy-webpack-plugin');
 
-// Directory paths
-const SRC_DIR = path.resolve(__dirname, "assets/src");
-const BUILD_DIR = path.resolve(__dirname, "assets/build");
+/**
+ * WordPress dependencies
+ */
+const defaultConfig = require('@wordpress/scripts/config/webpack.config');
 
-const entry = {
-  editor: [path.join(SRC_DIR, 'js/editor.js')],
-  main: [path.join(SRC_DIR, 'js/main.js')],
-  widget: [path.join(SRC_DIR, 'js/widget.js')],
-  admin: [path.join(SRC_DIR, 'js/admin.js')],
-  icon: [path.join(SRC_DIR, 'sass/icon.scss')],
-  //tailwind: [path.join(SRC_DIR, 'sass/tailwind.css')],
+// Directory paths.
+const SRC_DIR = path.resolve(__dirname, 'assets/src');
+const BUILD_DIR = path.resolve(__dirname, 'assets/build');
+
+// Third-party files shipped as-is.
+const LIBRARY_EXCLUDE = /(^|[\\/])libraries[\\/]/;
+
+/**
+ * Images and fonts referenced from CSS/JS land in assets/build/{images,fonts}
+ * with their original names, next to the copies made by CopyPlugin, so
+ * existing URLs (e.g. the icon font) keep working. Paths are relative to each
+ * config's output folder (assets/build/js or assets/build/css).
+ */
+const assetRules = [
+	{
+		test: /\.(png|jpe?g|gif|svg|ico|webp)$/i,
+		type: 'asset/resource',
+		generator: { filename: '../images/[name][ext]' },
+	},
+	{
+		test: /\.(woff2?|eot|ttf|otf)$/i,
+		type: 'asset/resource',
+		generator: { filename: '../fonts/[name][ext]' },
+	},
+];
+
+const isAssetRule = (rule) =>
+	/png|jpe?g|gif|svg|woff|ttf|eot/.test(String(rule?.test || ''));
+
+const isStyleRule = (rule) => /css/.test(String(rule?.test || ''));
+
+/**
+ * Plugins shared by both configs. A function, so each config gets its own
+ * instances: plugins such as RemoveEmptyScriptsPlugin keep per-compiler state.
+ *
+ * @return {Array} Webpack plugins.
+ */
+const sharedPlugins = () => [
+	// CleanWebpackPlugin would let each compile wipe the other config's
+	// output; `npm run clean` empties assets/build instead.
+	...defaultConfig.plugins.filter(
+		(plugin) => plugin.constructor.name !== 'CleanWebpackPlugin'
+	),
+	new RemoveEmptyScriptsPlugin({
+		stage: RemoveEmptyScriptsPlugin.STAGE_AFTER_PROCESS_PLUGINS,
+	}),
+	// Copy static assets.
+	new CopyPlugin({
+		patterns: ['images', 'libraries', 'fonts'].map((dir) => ({
+			from: path.join(SRC_DIR, dir),
+			to: path.join(BUILD_DIR, dir),
+			noErrorOnMissing: true,
+		})),
+	}),
+];
+
+const sharedConfig = {
+	...defaultConfig,
+	module: {
+		...defaultConfig.module,
+		rules: [
+			...defaultConfig.module.rules.filter((rule) => !isAssetRule(rule)),
+			...assetRules,
+		],
+	},
+	plugins: sharedPlugins(),
+	optimization: {
+		...defaultConfig.optimization,
+		realContentHash: false,
+		minimizer: defaultConfig.optimization.minimizer
+			.map((plugin) => {
+				// wp-scripts' TerserPlugin: leave library files untouched.
+				if (plugin.options) {
+					plugin.options.exclude = LIBRARY_EXCLUDE;
+				}
+				return plugin;
+			})
+			.concat([new CssMinimizerPlugin({ exclude: LIBRARY_EXCLUDE })]),
+	},
+	performance: {
+		maxAssetSize: 512000,
+		maxEntrypointSize: 512000,
+	},
 };
 
-const output = {
-  path: BUILD_DIR,
-  filename: 'js/[name].js',
+// Stylesheets: every top-level file in assets/src/css.
+const styles = {
+	...sharedConfig,
+	output: {
+		path: path.join(BUILD_DIR, 'css'),
+		filename: '[name].js',
+		chunkFilename: '[name].js',
+	},
+	entry: () => {
+		const entries = {};
+		const dir = path.join(SRC_DIR, 'css');
+
+		if (fs.existsSync(dir)) {
+			fs.readdirSync(dir).forEach((fileName) => {
+				const fullPath = path.join(dir, fileName);
+				if (
+					!fs.lstatSync(fullPath).isDirectory() &&
+					/\.(scss|css)$/.test(fileName)
+				) {
+					entries[fileName.replace(/\.[^/.]+$/, '')] = fullPath;
+				}
+			});
+		}
+
+		return entries;
+	},
+	plugins: sharedPlugins().filter(
+		(plugin) =>
+			plugin.constructor.name !== 'DependencyExtractionWebpackPlugin'
+	),
 };
 
-// Plugin: remove any `*.asset.php` files that don't have a corresponding JS file.
-// For example, if `main.asset.php` is generated but `js/main.js` doesn't exist,
-// this plugin will delete `main.asset.php` so it isn't written to disk.
-class RemoveAssetPhpWithoutJsPlugin {
-  apply(compiler) {
-    compiler.hooks.emit.tap('RemoveAssetPhpWithoutJsPlugin', (compilation) => {
-      Object.keys(compilation.assets).forEach((assetName) => {
-        if (!assetName.endsWith('.asset.php')) {
-          return;
-        }
+// Scripts.
+const src = (...parts) => path.join(SRC_DIR, ...parts);
 
-        // corresponding JS file path (e.g. js/main.js)
-        const jsPath = assetName.replace(/\.asset\.php$/, '.js');
-
-        if (!Object.prototype.hasOwnProperty.call(compilation.assets, jsPath)) {
-          // remove the .asset.php since no matching js file was emitted
-          delete compilation.assets[assetName];
-        }
-      });
-    });
-  }
-}
-
-module.exports = (env, argv) => {
-  const isProduction = argv.mode === 'production';
-
-  return {
-    ...defaultConfig,
-    entry,
-    output,
-    module: {
-      ...defaultConfig.module,
-      rules: [
-        // Keep all default rules except the ones we explicitly want to override
-        ...defaultConfig.module.rules.map(rule => {
-          const test = rule.test?.toString() || '';
-
-          // Replace the default image and font rules with our custom ones
-          if (test.includes('png') || test.includes('jpg') || test.includes('jpeg') ||
-            test.includes('gif') || test.includes('svg') || test.includes('ico') ||
-            test.includes('woff') || test.includes('ttf') || test.includes('eot')) {
-            return null; // Remove this rule, we'll add our custom ones below
-          }
-
-          return rule;
-        }).filter(Boolean), // Remove null entries
-
-        // Custom image rule - no content hash
-        {
-          test: /\.(png|jpg|jpeg|gif|svg|ico)$/i,
-          type: 'asset/resource',
-          generator: {
-            filename: 'images/[name][ext]',
-          },
-        },
-        // Custom font rule - no content hash
-        {
-          test: /\.(woff|woff2|eot|ttf|otf)$/i,
-          type: 'asset/resource',
-          generator: {
-            filename: 'fonts/[name][ext]',
-          },
-        },
-      ],
-    },
-    plugins: [
-      // Remove default CSS-related plugins and optimizations
-      ...defaultConfig.plugins.filter((plugin) => {
-        const pluginName = plugin.constructor.name;
-        // Filter out DependencyExtractionWebpackPlugin for entries that only have SCSS
-        if (pluginName === 'DependencyExtractionWebpackPlugin') {
-          // Create a new plugin instance only for entries with JS files
-          const jsEntries = Object.entries(entry)
-            .filter(([, paths]) =>
-              paths.some((filePath) => filePath.endsWith('.js'))
-            )
-            .reduce(
-              (acc, [key, value]) => ({ ...acc, [key]: value }),
-              {}
-            );
-
-          if (Object.keys(jsEntries).length === 0) {
-            return false;
-          }
-        }
-
-        return (
-          pluginName !== 'MiniCssExtractPlugin' &&
-          pluginName !== 'RtlCssPlugin'
-        );
-      }),
-
-      // Custom CSS extraction
-      new MiniCssExtractPlugin({
-        filename: "css/[name].css",
-      }),
-
-      // RTL CSS generation
-      new RtlCssPlugin({
-        filename: "css/[name]-rtl.css",
-      }),
-
-      // Remove empty JS files
-      new RemoveEmptyScriptsPlugin({
-        stage: RemoveEmptyScriptsPlugin.STAGE_AFTER_PROCESS_PLUGINS,
-      }),
-
-      // Remove any .asset.php that don't have a matching js file (e.g. for SCSS-only entries)
-      new RemoveAssetPhpWithoutJsPlugin(),
-
-      // Copy static assets
-      new CopyPlugin({
-        patterns: [
-          {
-            from: SRC_DIR + '/library',
-            to: BUILD_DIR + '/library',
-            noErrorOnMissing: true,
-          },
-          {
-            from: SRC_DIR + '/images',
-            to: BUILD_DIR + '/images',
-            noErrorOnMissing: true,
-          },
-          {
-            from: SRC_DIR + '/fonts',
-            to: BUILD_DIR + '/fonts',
-            noErrorOnMissing: true,
-          },
-        ],
-      }),
-    ],
-    externals: {
-      ...defaultConfig.externals,
-      jquery: "jQuery",
-    },
-    // Disable content hashing and configure optimization conditionally
-    optimization: {
-      ...defaultConfig.optimization,
-      realContentHash: false,
-      minimize: isProduction, // Only minimize in production mode
-      minimizer: [
-        // Use terser for JS (keep default)
-        ...defaultConfig.optimization.minimizer.filter(plugin =>
-          plugin.constructor.name !== 'CssMinimizerPlugin' &&
-          plugin.constructor.name !== 'TerserPlugin'
-        ),
-        // Custom Terser configuration for JS
-        new TerserPlugin({
-          terserOptions: {
-            compress: {
-              drop_console: isProduction, // Remove console.log only in production
-            },
-            format: {
-              comments: false,
-            },
-          },
-          extractComments: false,
-        }),
-        // CSS minification only in production
-        ...(isProduction ? [
-          new CssMinimizerPlugin({
-            minimizerOptions: {
-              preset: [
-                'default',
-                {
-                  discardComments: { removeAll: true },
-                },
-              ],
-            },
-          })
-        ] : []),
-      ],
-    },
-    performance: {
-      maxAssetSize: 512000
-    }
-  };
+const scripts = {
+	...sharedConfig,
+	output: {
+		path: path.join(BUILD_DIR, 'js'),
+		filename: '[name].js',
+		chunkFilename: '[name].js',
+	},
+	entry: {
+		admin: src('js', 'admin.js'),
+		editor: src('js', 'editor.js'),
+		main: src('js', 'main.js'),
+		widget: src('js', 'widget.js'),
+	},
+	module: {
+		...sharedConfig.module,
+		rules: sharedConfig.module.rules.filter((rule) => !isStyleRule(rule)),
+	},
+	plugins: sharedPlugins(),
+	externals: {
+		...defaultConfig.externals,
+		jquery: 'jQuery',
+	},
+	resolve: {
+		...sharedConfig.resolve,
+		extensions: ['.tsx', '.ts', '.jsx', '.js'],
+		alias: {
+			...(sharedConfig.resolve?.alias || {}),
+			'@': SRC_DIR,
+		},
+	},
 };
+
+module.exports = [scripts, styles];

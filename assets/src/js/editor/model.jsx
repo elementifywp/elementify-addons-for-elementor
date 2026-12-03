@@ -1,8 +1,8 @@
 /**
  * WordPress dependencies
  */
-import { createRoot } from '@wordpress/element';
 import {
+	createRoot,
 	useEffect,
 	useState,
 	useCallback,
@@ -194,6 +194,7 @@ const TemplateImporter = ({ isOpen, onClose }) => {
 					...typeCategories,
 				]);
 			} catch (err) {
+				// eslint-disable-next-line no-console -- Keep the cause in the console; the modal shows a friendly message.
 				console.error('Error fetching templates:', err);
 				setError(
 					err.message ||
@@ -328,6 +329,7 @@ const TemplateImporter = ({ isOpen, onClose }) => {
 
 				onClose();
 			} catch (err) {
+				// eslint-disable-next-line no-console -- Keep the cause in the console; the modal shows a friendly message.
 				console.error('Error importing template:', err);
 				setError(
 					err.message ||
@@ -354,6 +356,7 @@ const TemplateImporter = ({ isOpen, onClose }) => {
 					type: 'warning',
 				});
 			} else {
+				// eslint-disable-next-line no-alert -- Fallback only when Elementor's toast API is unavailable.
 				alert(
 					__(
 						'Preview not available for this template.',
@@ -711,6 +714,7 @@ const TemplateImporter = ({ isOpen, onClose }) => {
 									overflow: 'auto',
 								}}
 							>
+								{/* eslint-disable-next-line no-nested-ternary -- Loading / error / content switch. */}
 								{loading ? (
 									<div className="eae-loading-state">
 										<Spinner />

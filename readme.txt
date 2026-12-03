@@ -6,10 +6,10 @@ Author URI          : https://elementifywp.com/
 Contributors        : elementifywp, rabindratharu
 Donate link         : https://github.com/elementifywp/elementify-addons-for-elementor
 Tags                : Elementor, Elementor Addons, Elementor Widget
-Requires at least   : 5.2
+Requires at least   : 6.4
 Tested up to        : 6.9
 Stable tag          : 1.0.4
-Requires PHP        : 7.4
+Requires PHP        : 8.0
 License             : GPLv3 or later
 License URI         : https://www.gnu.org/licenses/gpl-3.0.en.html
 

@@ -1,0 +1,41 @@
+parameters:
+	# Rules (same as Elementify Framework)
+	treatPhpDocTypesAsCertain: false
+	inferPrivatePropertyTypeFromConstructor: true
+	checkExplicitMixedMissingReturn: true
+	checkFunctionNameCase: true
+	checkInternalClassCaseSensitivity: true
+	checkTooWideReturnTypesInProtectedAndPublicMethods: true
+	polluteScopeWithAlwaysIterableForeach: false
+	polluteScopeWithLoopInitialAssignments: false
+	reportAlwaysTrueInLastCondition: true
+	reportStaticMethodSignatures: true
+	reportWrongPhpDocTypeInVarTag: true
+
+	# Configuration
+	level: 8
+	phpVersion:
+		min: 80000
+		max: 80400
+	bootstrapFiles:
+		- phpstan-bootstrap.php
+	paths:
+		- elementify-addons-for-elementor.php
+		- inc/
+		- uninstall.php
+	# Elementor classes (dev-only copy from wpackagist, never shipped).
+	scanDirectories:
+		- vendor/wpackagist-plugin/elementor/
+	excludePaths:
+		analyse:
+			- tests/
+			- vendor/
+		analyseAndScan:
+			- node_modules (?)
+	reportUnmatchedIgnoredErrors: false
+	ignoreErrors:
+		- # Too noisy for now (same as Elementify Framework).
+			identifier: missingType.generics
+		- # Optional form plugins, only called after a function_exists()/class_exists() check.
+			message: '#^Function (Ninja_Forms|mc4wp_get_forms) not found\.$#'
+			path: inc/Modules/Elementor/Widgets/FormStyler.php

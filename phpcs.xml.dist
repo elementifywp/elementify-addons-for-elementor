@@ -1,107 +1,79 @@
 <?xml version="1.0"?>
-<ruleset xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Todo List Plugin" xsi:noNamespaceSchemaLocation="https://schema.phpcodesniffer.com/phpcs.xsd">
-	<description>PHPCS ruleset for the Todo List WordPress plugin</description>
+<ruleset
+	name="Elementify Addons for Elementor"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/PHPCSStandards/PHP_CodeSniffer/master/phpcs.xsd"
+>
+	<description>WordPress coding standards for Elementify Addons for Elementor (same rule set as Elementify Framework).</description>
 
-	<!--
-	#############################################################################
-	COMMAND LINE ARGUMENTS
-	https://github.com/PHPCSStandards/PHP_CodeSniffer/wiki/Annotated-Ruleset
-	#############################################################################
-	-->
-
+	<!-- What to scan -->
 	<file>.</file>
 
-	<!-- Exclude directories from being checked -->
+	<!-- Exclude paths -->
 	<exclude-pattern>/build/</exclude-pattern>
-	<exclude-pattern>/Tests/</exclude-pattern>
-	<exclude-pattern>/tests/</exclude-pattern>
-	<exclude-pattern>/cypress/</exclude-pattern>
-	<exclude-pattern>/vendor/</exclude-pattern>
-	<exclude-pattern>/node_modules/</exclude-pattern>
-	<exclude-pattern>/assets/src/library/</exclude-pattern>
 	<exclude-pattern>/assets/build/</exclude-pattern>
-	<exclude-pattern>/build/</exclude-pattern>
-	<exclude-pattern>/dist/</exclude-pattern>
-	<exclude-pattern>/coverage/</exclude-pattern>
-	<exclude-pattern>/tmp/</exclude-pattern>
+	<exclude-pattern>/assets/src/libraries/</exclude-pattern>
+	<exclude-pattern>/cypress/</exclude-pattern>
+	<exclude-pattern>/bin/</exclude-pattern>
+	<exclude-pattern>**/dist/**</exclude-pattern>
+	<exclude-pattern>**/node_modules/**</exclude-pattern>
+	<exclude-pattern>**/vendor/**</exclude-pattern>
+	<exclude-pattern>**/tests/**</exclude-pattern>
 
-	<!-- Exclude specific file types -->
-	<exclude-pattern>*.min.js</exclude-pattern>
-	<exclude-pattern>cypress.config.js</exclude-pattern>
-	<exclude-pattern>Gruntfile.js</exclude-pattern>
-	<exclude-pattern>tailwind.config.js</exclude-pattern>
-	<exclude-pattern>webpack.config.js</exclude-pattern>
-	<exclude-pattern>composer.json</exclude-pattern>
-	<exclude-pattern>package.json</exclude-pattern>
-	<exclude-pattern>package-lock.json</exclude-pattern>
+	<!-- CLI args -->
+	<arg value="sp" />
+	<arg name="basepath" value="./" />
+	<arg name="colors" />
+	<arg name="extensions" value="php" />
+	<arg name="cache" value=".phpcs-cache.json" />
+	<arg name="parallel" value="20" />
+	<arg name="severity" value="1" />
 
-	<!-- Only check PHP files -->
-	<arg name="extensions" value="php"/>
+	<!-- PHP version compatibility: matches platform.php in composer.json -->
+	<config name="testVersion" value="8.0-" />
 
-	<!-- Strip the filepaths down to the relevant bit -->
-	<arg name="basepath" value="."/>
+	<!-- WordPress version compatibility -->
+	<config name="minimum_supported_wp_version" value="6.4" />
 
-	<!-- Check up to 20 files simultaneously -->
-	<arg name="parallel" value="20"/>
+	<!-- WordPress VIP Go standards -->
+	<rule ref="WordPress-VIP-Go">
+		<exclude name="WordPressVIPMinimum.JS" />
+	</rule>
 
-	<!-- Show progress and sniff codes -->
-	<arg value="ps"/>
+	<!-- PHPCompatibility + PHPCompatibilityWP -->
+	<rule ref="PHPCompatibilityWP" />
 
-	<!--
-	#############################################################################
-	RULESETS CONFIGURATION
-	#############################################################################
-	-->
-
-	<!-- Include WordPress-Extra standard -->
+	<!-- Core WordPress Coding Standards -->
 	<rule ref="WordPress-Extra">
-		<!-- Example exclusions (uncomment if needed):
-		<exclude name="WordPress.WhiteSpace.ControlStructureSpacing"/>
-		<exclude name="Modernize.FunctionCalls.Dirname.Nested"/>
-		-->
+		<exclude name="Generic.Commenting.DocComment.MissingShort" />
+		<exclude name="Universal.Arrays.DisallowShortArraySyntax" />
+		<exclude name="Universal.Operators.DisallowShortTernary" />
+		<exclude name="WordPress.Files.FileName" />
+		<!-- Deprecated in PHPCS v4 -->
+		<exclude name="Generic.Functions.CallTimePassByReference" />
 	</rule>
+	<rule ref="WordPress-Docs" />
 
-	<!-- Check for proper documentation -->
-	<rule ref="WordPress-Docs"/>
+	<!-- Enforce short array syntax [] over array() -->
+	<rule ref="Generic.Arrays.DisallowLongArraySyntax" />
 
-	<!-- Check for TODO comments -->
-	<rule ref="Generic.Commenting.Todo"/>
-
-	<!--
-	PHP Compatibility checking
-	Uncomment and install PHPCompatibilityWP for version compatibility checks
-	-->
-	<!--
-	<config name="testVersion" value="7.4-"/>
-	<rule ref="PHPCompatibilityWP">
-		<include-pattern>*\.php</include-pattern>
-	</rule>
-	-->
-
-	<!--
-	#############################################################################
-	SNIFF SPECIFIC CONFIGURATION
-	#############################################################################
-	-->
-
-	<!-- Set minimum WordPress version -->
-	<config name="minimum_wp_version" value="6.5"/>
-
-	<!-- Text domain configuration -->
-	<rule ref="WordPress.WP.I18n">
+	<!-- Enforce plugin prefix on all globals -->
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
 		<properties>
-			<property name="text_domain" type="array">
-				<element value="elementify-addons-for-elementor"/>
+			<property name="prefixes" type="array">
+				<element value="ElementifyAddons" /><!-- namespace -->
+				<element value="Elementify_Addons_For_Elementor" /><!-- legacy namespace -->
+				<element value="elementify_addons_for_elementor" />
+				<element value="ELEMENTIFY_ADDONS_FOR_ELEMENTOR" />
 			</property>
 		</properties>
 	</rule>
 
-	<!-- Prefix all globals -->
-	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+	<!-- Enforce text domain -->
+	<rule ref="WordPress.WP.I18n">
 		<properties>
-			<property name="prefixes" type="array">
-				<element value="elementify_addons_for_elementor"/>
-				<element value="ELEMENTIFY_ADDONS_FOR_ELEMENTOR"/>
+			<property name="text_domain" type="array">
+				<element value="elementify-addons-for-elementor" />
 			</property>
 		</properties>
 	</rule>

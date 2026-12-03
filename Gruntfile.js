@@ -1,21 +1,22 @@
 module.exports = function (grunt) {
-	require("load-grunt-tasks")(grunt);
+	require('load-grunt-tasks')(grunt);
 
 	const copyFiles = [
-		'assets/**',            // include everything in assets
-		'!assets/src/**',  		// exclude everything in assets/src
+		'assets/**', // include everything in assets
+		'!assets/src/**', // exclude everything in assets/src
 		'inc/**',
+		'vendor/**', // Composer autoloader (build:prod installs it without dev packages)
 		'languages/**',
 		'uninstall.php',
 		'elementify-addons-for-elementor.php',
 		'LICENSE.txt',
 		'readme.txt',
 		'index.php',
-		'!**/*.map',       // Exclude source maps
-		'!**/.DS_Store',   // Exclude macOS metadata
-		'!**/*.tmp',       // Exclude temporary files
+		'!**/*.map', // Exclude source maps
+		'!**/.DS_Store', // Exclude macOS metadata
+		'!**/*.tmp', // Exclude temporary files
 	];
-	
+
 	const excludeCopyFilesPro = copyFiles.slice(0).concat(['!changelog.txt']);
 
 	// Project configuration
@@ -32,8 +33,8 @@ module.exports = function (grunt) {
 			// Clean all build directories in assets folder and subfolders
 			assets: {
 				src: [
-					'build/**',      // All build directories in assets
-				]
+					'build/**', // All build directories in assets
+				],
 			},
 			folder_v2: ['build/**'],
 		},
@@ -60,10 +61,7 @@ module.exports = function (grunt) {
 				],
 			},
 			files: {
-				src: [
-					'inc/**/*.php',
-					'!core/external/**', // Exclude external libs
-				],
+				src: ['elementify-addons-for-elementor.php', 'inc/**/*.php'],
 				expand: true,
 			},
 		},
@@ -71,11 +69,13 @@ module.exports = function (grunt) {
 		// Copy task for pro version
 		copy: {
 			pro: {
-				files: [{
-					expand: true,
-					src: excludeCopyFilesPro,
-					dest: 'build/<%= pkg.name %>/',
-				}],
+				files: [
+					{
+						expand: true,
+						src: excludeCopyFilesPro,
+						dest: 'build/<%= pkg.name %>/',
+					},
+				],
 			},
 		},
 
