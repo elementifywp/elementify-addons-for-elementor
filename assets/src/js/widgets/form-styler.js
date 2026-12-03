@@ -1,71 +1,48 @@
+/**
+ * Form Styler widget (eae-form-styler).
+ *
+ * Only the "Show Placeholders" option needs a script: when it is on, a field's
+ * placeholder hides while the field has focus and comes back if it is left
+ * empty; when it is off, placeholders are removed. Layout is CSS only (the
+ * Mailchimp form used to get a <br> before each field from here).
+ *
+ * @param {Function} $ jQuery.
+ */
 (function ($) {
 	'use strict';
 
-	const formStyler = (scope) => {
-		const widgetId = scope.data('id');
-		const widgetClass = `elementor-element-${widgetId}`;
-		const $container = $(`.${widgetClass} .eae-form-styler-container`);
-
-		if (!$container.length) {
-			return; // Exit if no matching elements are found
+	const initFormStyler = ($scope) => {
+		const template = $scope[0].querySelector('.eae-form-styler__template');
+		if (!template || template.dataset.eaeReady) {
+			return;
 		}
+		template.dataset.eaeReady = 'true';
 
-		$container.each((index, element) => {
-			const $element = $(element);
-			// Initialize functionality
-			try {
-				const $showPlaceholder = $element.find(
-					'.eae-show-placeholders'
+		const show = template.classList.contains('eae-show-placeholders');
+
+		template
+			.querySelectorAll('input[placeholder], textarea[placeholder]')
+			.forEach((field) => {
+				if (!show) {
+					field.removeAttribute('placeholder');
+					return;
+				}
+				const placeholder = field.getAttribute('placeholder');
+				field.addEventListener('focus', () =>
+					field.removeAttribute('placeholder')
 				);
-				const shouldShowPlaceholders = $showPlaceholder.length > 0;
-
-				$element.find('input,textarea').each(function () {
-					const $field = $(this);
-					const originalPlaceholder = $field.attr('placeholder');
-
-					if (shouldShowPlaceholders && originalPlaceholder) {
-						// Remove placeholder on focus
-						$field.on('focus', function () {
-							$(this).removeAttr('placeholder');
-						});
-
-						// Restore placeholder on blur if field is empty
-						$field.on('blur', function () {
-							if (!$(this).val()) {
-								$(this).attr(
-									'placeholder',
-									originalPlaceholder
-								);
-							}
-						});
-					} else if (!shouldShowPlaceholders && originalPlaceholder) {
-						$(this).removeAttr('placeholder');
+				field.addEventListener('blur', () => {
+					if (!field.value) {
+						field.setAttribute('placeholder', placeholder);
 					}
 				});
-
-				// mc4wp-form
-				const $mc4wpForm = $element.find('.mc4wp-form');
-				if ($mc4wpForm.length > 0) {
-					$mc4wpForm
-						.find('input:not([type="submit"])')
-						.each(function () {
-							const $field = $(this);
-							$field.before('<br>');
-						});
-				}
-			} catch (error) {
-				// Silently handle initialization errors
-			}
-		});
+			});
 	};
 
-	// Initialize on Elementor frontend
 	$(window).on('elementor/frontend/init', function () {
-		if (typeof window.elementorFrontend !== 'undefined') {
-			window.elementorFrontend.hooks.addAction(
-				'frontend/element_ready/eae-form-styler.default',
-				formStyler
-			);
-		}
+		window.elementorFrontend?.hooks.addAction(
+			'frontend/element_ready/eae-form-styler.default',
+			initFormStyler
+		);
 	});
 })(jQuery);

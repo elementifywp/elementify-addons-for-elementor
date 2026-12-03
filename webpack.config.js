@@ -2,11 +2,13 @@
  * Webpack configuration.
  *
  * Follows the Elementify Framework layout: two configs extending
- * @wordpress/scripts, written to assets/build/{js,css} as [name] (no hashes).
+ * `@wordpress/scripts`, written to assets/build/{js,css} as [name] (no hashes).
  *
- * - `styles`  builds every top-level assets/src/css/*.{css,scss} file
- *             (partials live in subfolders), plus its -rtl.css twin.
- * - `scripts` builds the JS entries below; CSS is never bundled into JS.
+ * - `styles`  builds every top-level assets/src/css/*.{css,scss} file and each
+ *             widget partial (css/widgets/_<name>.scss → css/widgets/<name>.css),
+ *             each with its -rtl.css twin.
+ * - `scripts` builds the JS entries below, one per widget script in
+ *             js/widgets/; CSS is never bundled into JS.
  *
  * Files in assets/src/libraries are copied verbatim and never minified.
  */
@@ -134,6 +136,21 @@ const styles = {
 			});
 		}
 
+		// One stylesheet per widget (css/widgets/<name>.css), so a page loads
+		// only the styles of the widgets it uses.
+		const widgetDir = path.join(dir, 'widgets');
+		if (fs.existsSync(widgetDir)) {
+			fs.readdirSync(widgetDir).forEach((fileName) => {
+				const match = fileName.match(/^_(.+)\.scss$/);
+				if (match) {
+					entries[`widgets/${match[1]}`] = path.join(
+						widgetDir,
+						fileName
+					);
+				}
+			});
+		}
+
 		return entries;
 	},
 	plugins: sharedPlugins().filter(
@@ -156,7 +173,16 @@ const scripts = {
 		admin: src('js', 'admin.js'),
 		editor: src('js', 'editor.js'),
 		main: src('js', 'main.js'),
-		widget: src('js', 'widget.js'),
+		// One script per widget (js/widgets/<name>.js).
+		...Object.fromEntries(
+			fs
+				.readdirSync(src('js', 'widgets'))
+				.filter((fileName) => /\.js$/.test(fileName))
+				.map((fileName) => [
+					`widgets/${fileName.replace(/\.js$/, '')}`,
+					src('js', 'widgets', fileName),
+				])
+		),
 	},
 	module: {
 		...sharedConfig.module,

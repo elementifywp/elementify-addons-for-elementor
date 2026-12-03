@@ -1,3 +1,5 @@
+@use "../abstracts/motion";
+
 /*--------------------------------------------------------------
 # Portfolio
 --------------------------------------------------------------*/
@@ -417,3 +419,106 @@
         }
     }
 }
+// Filtering and Load More (Boxes layout; Masonry is handled by Isotope).
+.eae-portfolio .eae-portfolio__item.eae-is-hidden {
+    display: none;
+}
+
+.eae-portfolio .eae-portfolio__item.eae-is-entering {
+    animation: eae-portfolio-in 0.3s ease both;
+}
+
+@keyframes eae-portfolio-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+// Keyboard: the overlay and its links show while focus is inside the card.
+.eae-portfolio .eae-portfolio__content .eae-portfolio__item:focus-within {
+    .eae-portfolio__overlay {
+        opacity: 1;
+
+        .eae-portfolio__overlay-content {
+            bottom: 0;
+        }
+    }
+}
+
+:where(.eae-portfolio) {
+    .eae-portfolio-filter__button,
+    .eae-portfolio__overlay a,
+    .eae-portfolio__load-more {
+        &:focus-visible {
+            outline: 2px solid currentColor;
+            outline-offset: 2px;
+        }
+    }
+
+    .eae-portfolio__lightbox {
+        position: absolute;
+        inset: 0;
+        cursor: zoom-in;
+
+        &:focus-visible {
+            outline-offset: -4px;
+        }
+    }
+
+    .eae-portfolio__load-more-wrap {
+        display: flex;
+        justify-content: center;
+        margin-top: var(--gap, 15px);
+    }
+
+    .eae-portfolio__load-more {
+        padding: 12px 28px;
+        border: 0;
+        border-radius: 4px;
+        background: var(--e-global-color-primary, #333);
+        color: #fff;
+        font: inherit;
+        cursor: pointer;
+
+        &[hidden] {
+            display: none;
+        }
+    }
+}
+
+// Overlay links stay clickable; the rest of the overlay lets clicks reach the lightbox link.
+.eae-portfolio .eae-portfolio__overlay .eae-portfolio__overlay-content {
+    z-index: 1;
+    pointer-events: none;
+
+    a {
+        pointer-events: auto;
+    }
+}
+
+// Image hover effects.
+.eae-portfolio-hover-zoom .eae-portfolio__figure img,
+.eae-portfolio-hover-grayscale .eae-portfolio__figure img {
+    transition: transform 0.4s ease, filter 0.4s ease;
+}
+
+.eae-portfolio-hover-zoom .eae-portfolio__item:hover .eae-portfolio__figure img {
+    transform: scale(1.08);
+}
+
+.eae-portfolio-hover-grayscale .eae-portfolio__figure img {
+    filter: grayscale(1);
+}
+
+.eae-portfolio-hover-grayscale .eae-portfolio__item:hover .eae-portfolio__figure img,
+.eae-portfolio-hover-grayscale .eae-portfolio__item:focus-within .eae-portfolio__figure img {
+    filter: none;
+}
+
+@include motion.reduced-motion("eae-portfolio");

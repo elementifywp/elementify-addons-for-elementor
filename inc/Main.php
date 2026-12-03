@@ -30,6 +30,7 @@ final class Main {
 	 */
 	private const REGISTRABLE_CLASSES = [
 		Modules\Core\Assets::class,
+		Modules\Core\Lifecycle::class,
 		Modules\Settings\Settings::class,
 		Modules\Settings\Admin::class,
 		Modules\Rest\Settings_Controller::class,

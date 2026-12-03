@@ -80,7 +80,7 @@ class FormStyler extends Widget_Base {
 	 * @return array<mixed> CSS style handles.
 	 */
 	public function get_style_depends(): array {
-		return [ 'elementify-addons-for-elementor-widget' ];
+		return [ 'elementify-addons-for-elementor-widget-form-styler' ];
 	}
 
 	/**
@@ -91,7 +91,7 @@ class FormStyler extends Widget_Base {
 	 * @return array<mixed> JS script handles.
 	 */
 	public function get_script_depends(): array {
-		return [ 'elementify-addons-for-elementor-widget' ];
+		return [ 'elementify-addons-for-elementor-widget-form-styler' ];
 	}
 
 	/**
@@ -114,6 +114,75 @@ class FormStyler extends Widget_Base {
 	protected function register_controls(): void {
 		$this->register_content_controls();
 		$this->register_style_controls();
+	}
+
+	/**
+	 * WPForms selectors and their Fluent Forms counterparts. Matched against
+	 * each comma-separated part of a selector; the pseudo-class or pseudo-element
+	 * that follows (":focus", "::placeholder", ":hover") is carried over.
+	 *
+	 * @var array<string, string>
+	 */
+	private const FLUENT_SELECTOR_MAP = [
+		'/^\.wpforms-form input\[type=[a-z-]+\]/'  => '.fluentform input.ff-el-form-control',
+		'/^\.wpforms-form textarea/'               => '.fluentform textarea.ff-el-form-control',
+		'/^\.wpforms-form select/'                 => '.fluentform select.ff-el-form-control',
+		'/^input\.wpforms-error/'                  => '.fluentform .ff-el-is-error input.ff-el-form-control',
+		'/^textarea\.wpforms-error/'               => '.fluentform .ff-el-is-error textarea.ff-el-form-control',
+		'/^label\.wpforms-error/'                  => '.fluentform .ff-el-is-error .error',
+		'/^\.wpforms-field-label(?![-\w])/'        => '.fluentform .ff-el-input--label label',
+		'/^\.wpforms-field-(?:description|sublabel)(?![-\w])/' => '.fluentform .ff-el-help-message',
+		'/^\.wpforms-submit/'                      => '.fluentform .ff-btn-submit',
+		'/^\.wpforms-confirmation-container-full/' => '.fluentform .ff-message-success',
+		'/^\.wpforms-field(?![-\w])/'              => '.fluentform .ff-el-group',
+	];
+
+	/**
+	 * Fluent Forms: every control that targets WPForms fields also gets the
+	 * matching Fluent Forms selector, so the existing style options apply to it
+	 * without new controls or setting keys. Responsive and group controls are
+	 * added through here too.
+	 *
+	 * @since 1.1.0
+	 * @param string       $id      Control ID.
+	 * @param array<mixed> $args    Control arguments.
+	 * @param array<mixed> $options Control options.
+	 * @return bool
+	 */
+	public function add_control( $id, array $args, $options = [] ) {
+		if ( ! empty( $args['selectors'] ) && is_array( $args['selectors'] ) ) {
+			$args['selectors'] = $this->with_fluent_selectors( $args['selectors'] );
+		}
+		return parent::add_control( $id, $args, $options );
+	}
+
+	/**
+	 * Selectors plus their Fluent Forms counterparts.
+	 *
+	 * @since 1.1.0
+	 * @param array<string, string> $selectors Selector => CSS.
+	 * @return array<string, string>
+	 */
+	protected function with_fluent_selectors( array $selectors ): array {
+		$result = $selectors;
+		foreach ( $selectors as $selector => $value ) {
+			$fluent = [];
+			foreach ( explode( ',', (string) $selector ) as $part ) {
+				$part = trim( (string) preg_replace( '/^\{\{WRAPPER\}\}\s*(?:\.eae-form-styler-container\s+)?/', '', trim( $part ) ) );
+				foreach ( self::FLUENT_SELECTOR_MAP as $pattern => $replacement ) {
+					if ( preg_match( $pattern, $part, $match ) ) {
+						$fluent[] = '{{WRAPPER}} ' . $replacement . substr( $part, strlen( $match[0] ) );
+						break;
+					}
+				}
+			}
+			foreach ( array_unique( $fluent ) as $fluent_selector ) {
+				if ( ! isset( $result[ $fluent_selector ] ) ) {
+					$result[ $fluent_selector ] = $value;
+				}
+			}
+		}
+		return $result;
 	}
 
 	/**
@@ -143,6 +212,7 @@ class FormStyler extends Widget_Base {
 					'wpforms'   => esc_html__( 'WPForms', 'elementify-addons-for-elementor' ),
 					'ninja'     => esc_html__( 'Ninja Forms', 'elementify-addons-for-elementor' ),
 					'mailchimp' => esc_html__( 'Mailchimp', 'elementify-addons-for-elementor' ),
+					'fluent'    => esc_html__( 'Fluent Forms', 'elementify-addons-for-elementor' ),
 				],
 				'label_block' => true,
 			]
@@ -355,6 +425,40 @@ class FormStyler extends Widget_Base {
 					'separator' => 'before',
 					'condition' => [
 						'plugin_select' => 'mailchimp',
+					],
+				]
+			);
+		}
+
+		// Fluent Forms.
+		if ( defined( 'FLUENTFORM' ) ) {
+			$fluent_forms = $this->get_fluent_forms();
+			if ( ! $fluent_forms ) {
+				$fluent_forms['empty'] = esc_html__( 'No Forms Found!', 'elementify-addons-for-elementor' );
+			}
+
+			$this->add_control(
+				'fluent_forms_templates',
+				[
+					'label'       => esc_html__( 'Template', 'elementify-addons-for-elementor' ),
+					'type'        => Controls_Manager::SELECT,
+					'options'     => $fluent_forms,
+					'default'     => 'empty',
+					'condition'   => [
+						'plugin_select' => 'fluent',
+					],
+					'label_block' => true,
+				]
+			);
+		} else {
+			$this->add_control(
+				'fluent_forms_notice',
+				[
+					'label'     => esc_html__( 'Please install Fluent Forms plugin to use this feature.', 'elementify-addons-for-elementor' ),
+					'type'      => Controls_Manager::RAW_HTML,
+					'separator' => 'before',
+					'condition' => [
+						'plugin_select' => 'fluent',
 					],
 				]
 			);
@@ -2278,7 +2382,7 @@ class FormStyler extends Widget_Base {
 	 */
 	protected function render_cf7_template( $settings ) {
 		if ( ! empty( $settings['cf7_templates'] ) && 'empty' !== $settings['cf7_templates'] ) {
-			echo do_shortcode( '[contact-form-7 id="' . esc_attr( $settings['cf7_templates'] ) . '"]' );
+			echo do_shortcode( '[contact-form-7 id="' . absint( $settings['cf7_templates'] ) . '"]' );
 		}
 	}
 
@@ -2310,7 +2414,7 @@ class FormStyler extends Widget_Base {
 	 */
 	protected function render_ninja_forms_template( $settings ) {
 		if ( ! empty( $settings['ninja_forms_templates'] ) && 'empty' !== $settings['ninja_forms_templates'] ) {
-			echo do_shortcode( '[ninja_form id="' . esc_attr( $settings['ninja_forms_templates'] ) . '"]' );
+			echo do_shortcode( '[ninja_form id="' . absint( $settings['ninja_forms_templates'] ) . '"]' );
 		}
 	}
 
@@ -2322,7 +2426,38 @@ class FormStyler extends Widget_Base {
 	 */
 	protected function render_mailchimp_forms_template( $settings ) {
 		if ( ! empty( $settings['mailchimp_form_templates'] ) && 'empty' !== $settings['mailchimp_form_templates'] ) {
-			echo do_shortcode( '[mc4wp_form id="' . esc_attr( $settings['mailchimp_form_templates'] ) . '"]' );
+			echo do_shortcode( '[mc4wp_form id="' . absint( $settings['mailchimp_form_templates'] ) . '"]' );
+		}
+	}
+
+	/**
+	 * Published Fluent Forms, for the editor dropdown: id => title.
+	 *
+	 * @since 1.1.0
+	 * @return array<int|string, string>
+	 */
+	protected function get_fluent_forms(): array {
+		global $wpdb;
+
+		$forms = [];
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Fluent Forms keeps forms in its own table; read only for the editor dropdown.
+		$rows = $wpdb->get_results( "SELECT id, title FROM {$wpdb->prefix}fluentform_forms WHERE status = 'published' ORDER BY title ASC" );
+		foreach ( (array) $rows as $row ) {
+			$forms[ (int) $row->id ] = (string) $row->title;
+		}
+		return $forms;
+	}
+
+	/**
+	 * Render Fluent Forms template
+	 *
+	 * @since 1.1.0
+	 * @param array<mixed> $settings Widget settings.
+	 * @return void
+	 */
+	protected function render_fluent_forms_template( $settings ) {
+		if ( ! empty( $settings['fluent_forms_templates'] ) && 'empty' !== $settings['fluent_forms_templates'] && defined( 'FLUENTFORM' ) ) {
+			echo do_shortcode( '[fluentform id="' . absint( $settings['fluent_forms_templates'] ) . '"]' );
 		}
 	}
 
@@ -2386,6 +2521,10 @@ class FormStyler extends Widget_Base {
 
 					case 'mailchimp':
 						$this->render_mailchimp_forms_template( $settings );
+						break;
+
+					case 'fluent':
+						$this->render_fluent_forms_template( $settings );
 						break;
 
 					default:

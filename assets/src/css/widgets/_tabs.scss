@@ -1,3 +1,5 @@
+@use "../abstracts/motion";
+
 /*--------------------------------------------------------------
 # Tabs
 --------------------------------------------------------------*/
@@ -29,6 +31,11 @@
         align-items: center;
         justify-content: start;
         gap: 5px;
+        &:focus-visible {
+            outline: 2px solid currentColor;
+            outline-offset: -2px;
+        }
+
         &:hover,
         &.is--active {
             color: #444;
@@ -185,3 +192,35 @@
 
     }
 }
+// Accordion mode (set by the script below the chosen breakpoint): the title
+// list and panel wrapper step aside, and each title sits right above its panel.
+.eae-tabs.is-accordion > .eae-tab {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 0;
+
+    > .eae-tab__list,
+    > .eae-tab__content {
+        display: contents;
+    }
+
+    > .eae-tab__content > .eae-tab__content-item {
+        display: none;
+        position: relative;
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+
+        &.is--active {
+            display: block;
+        }
+    }
+}
+
+// Defaults only: zero specificity, so the Content style controls win.
+:where(.eae-tabs.is-accordion > .eae-tab > .eae-tab__content) > .eae-tab__content-item {
+    padding: 15px;
+    background: #fff;
+}
+
+@include motion.reduced-motion("eae-tabs");

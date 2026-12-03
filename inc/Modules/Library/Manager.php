@@ -104,12 +104,17 @@ class Manager implements Registrable {
 		$options = json_decode( wp_unslash( $_POST['options'] ?? '' ), true );
 
 		if ( ! is_array( $options ) || empty( $options['editor_post_id'] ) ) {
-			wp_send_json_error( [ 'message' => 'Invalid or missing data.' ] );
+			wp_send_json_error( [ 'message' => __( 'Invalid or missing data.', 'elementify-addons-for-elementor' ) ] );
 		}
 
 		$post_id = absint( $options['editor_post_id'] );
 		if ( ! get_post( $post_id ) ) {
-			wp_send_json_error( [ 'message' => 'Post not found.' ] );
+			wp_send_json_error( [ 'message' => __( 'Post not found.', 'elementify-addons-for-elementor' ) ] );
+		}
+
+		// The user must be able to edit this post, not just posts in general.
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_send_json_error( [ 'message' => __( 'Insufficient permissions.', 'elementify-addons-for-elementor' ) ] );
 		}
 
 		$elementor = elementify_addons_for_elementor_elementor();
@@ -117,14 +122,14 @@ class Manager implements Registrable {
 
 		$document = $elementor->documents->get( $post_id );
 		if ( ! $document ) {
-			wp_send_json_error( [ 'message' => 'Invalid Elementor document.' ] );
+			wp_send_json_error( [ 'message' => __( 'Invalid Elementor document.', 'elementify-addons-for-elementor' ) ] );
 		}
 
 		try {
 			$template_data = $this->source()->get_data( $options['data'] ?? [] );
 
 			if ( empty( $template_data['content'] ) ) {
-				wp_send_json_error( [ 'message' => 'Failed to fetch template data.' ] );
+				wp_send_json_error( [ 'message' => __( 'Failed to fetch template data.', 'elementify-addons-for-elementor' ) ] );
 			}
 
 			$content = $template_data['content'];
@@ -133,29 +138,25 @@ class Manager implements Registrable {
 			}
 
 			if ( empty( $content ) ) {
-				wp_send_json_error( [ 'message' => 'Template content is empty.' ] );
+				wp_send_json_error( [ 'message' => __( 'Template content is empty.', 'elementify-addons-for-elementor' ) ] );
 			}
 
 			$elements_to_insert = $content['content'] ?? $content;
 
 			if ( ! is_array( $elements_to_insert ) || empty( $elements_to_insert ) ) {
-				wp_send_json_error( [ 'message' => 'Invalid template structure.' ] );
+				wp_send_json_error( [ 'message' => __( 'Invalid template structure.', 'elementify-addons-for-elementor' ) ] );
 			}
 
+			// Returned to the editor, which adds them to the page; they are saved
+			// when the user saves or publishes. This used to save them into the
+			// post right away, so an import changed the live page even if the
+			// user then left without publishing.
 			$elements_to_insert = $this->generate_element_ids( $elements_to_insert );
-
-			$current_elements = $document->get_elements_data();
-			$updated_elements = array_merge( $current_elements, $elements_to_insert );
-
-			$document->save( [ 'elements' => $updated_elements ] );
-
-			$raw_data = $document->get_elements_raw_data( null, true );
-			$inserted = array_slice( $raw_data, -count( $elements_to_insert ) );
 
 			wp_send_json_success(
 				[
 					'message'  => __( 'Template imported successfully.', 'elementify-addons-for-elementor' ),
-					'elements' => $inserted,
+					'elements' => array_values( $elements_to_insert ),
 					'config'   => [
 						'document' => [
 							'type'     => $document->get_name(),

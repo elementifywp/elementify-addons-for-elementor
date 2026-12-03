@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin activation and deactivation.
+ * Plugin activation, deactivation and updates.
  *
  * @package ElementifyAddons\Modules\Core
  */
@@ -9,12 +9,15 @@ declare( strict_types = 1 );
 
 namespace ElementifyAddons\Modules\Core;
 
+use ElementifyAddons\Contracts\Interfaces\Registrable;
+
 /**
  * Class - Lifecycle
  *
- * Static callbacks for register_activation_hook() / register_deactivation_hook().
+ * Static callbacks for register_activation_hook() / register_deactivation_hook(),
+ * plus a one-time step after the plugin is updated in place.
  */
-final class Lifecycle {
+final class Lifecycle implements Registrable {
 
 	/**
 	 * Option holding the last activated plugin version.
@@ -41,6 +44,34 @@ final class Lifecycle {
 		}
 
 		add_option( self::REDIRECT_OPTION, true );
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function register_hooks(): void {
+		add_action( 'elementor/init', [ self::class, 'maybe_upgrade' ] );
+	}
+
+	/**
+	 * After an in-place update (which runs no activation hook): clear Elementor's
+	 * generated CSS and per-page asset lists once, so pages pick up this version's
+	 * stylesheet and script handles, then record the version.
+	 *
+	 * @return void
+	 */
+	public static function maybe_upgrade(): void {
+		$stored = (string) get_option( self::VERSION_OPTION, '0.0.0' );
+
+		if ( ! version_compare( $stored, ELEMENTIFY_ADDONS_FOR_ELEMENTOR_VERSION, '<' ) ) {
+			return;
+		}
+
+		if ( class_exists( '\Elementor\Plugin' ) && \Elementor\Plugin::$instance ) {
+			\Elementor\Plugin::$instance->files_manager->clear_cache();
+		}
+
+		update_option( self::VERSION_OPTION, ELEMENTIFY_ADDONS_FOR_ELEMENTOR_VERSION );
 	}
 
 	/**

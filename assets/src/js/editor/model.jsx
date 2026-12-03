@@ -1,4 +1,13 @@
 /**
+ * Template library modal for the Elementor editor.
+ *
+ * Opened by window.etiOpenModal() (the library button in the editor's
+ * "Add section" area). Lists templates from the plugin's REST route, filters
+ * them by type, category and search, previews one at three widths, and
+ * imports through the eae_insert_template AJAX action.
+ */
+
+/**
  * WordPress dependencies
  */
 import {
@@ -10,220 +19,210 @@ import {
 	useRef,
 } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
-import { __ } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import classNames from 'classnames';
-import {
-	Modal,
-	Button,
-	Spinner,
-	ButtonGroup,
-	SearchControl,
-	TabPanel,
-	Icon,
-	Flex,
-	FlexBlock,
-	FlexItem,
-	Notice,
-} from '@wordpress/components';
+import { Modal, Button, Spinner, SearchControl } from '@wordpress/components';
+
 /**
  * External dependencies
  */
-
-import {
-	ResponsiveIframeViewer,
-	ViewportSize,
-} from 'react-responsive-iframe-viewer';
 import InfiniteScroll from 'react-infinite-scroll-component';
-
 import {
 	FiChevronLeft,
 	FiDownload,
 	FiX,
-	FiRefreshCcw,
+	FiRefreshCw,
 	FiLayout,
 	FiBox,
+	FiMonitor,
+	FiTablet,
+	FiSmartphone,
+	FiInbox,
 } from 'react-icons/fi';
 
-import { FaDesktop, FaTabletAlt, FaMobileAlt } from 'react-icons/fa';
-
 /**
- * Internal Components
+ * Internal dependencies
  */
-import HoverDropdown from '../components/HoverDropdown';
 import TemplateCard from '../components/TemplateCard';
 import logo from '../../images/logo.png';
 
+const ITEMS_PER_LOAD = 12;
+const SCROLL_ID = 'eae-library-scroll';
+
+const TYPES = [
+	{
+		slug: 'section',
+		label: __('Blocks', 'elementify-addons-for-elementor'),
+		icon: FiBox,
+	},
+	{
+		slug: 'page',
+		label: __('Pages', 'elementify-addons-for-elementor'),
+		icon: FiLayout,
+	},
+];
+
+const VIEWPORTS = [
+	{
+		slug: 'desktop',
+		label: __('Desktop', 'elementify-addons-for-elementor'),
+		icon: FiMonitor,
+		width: '100%',
+	},
+	{
+		slug: 'tablet',
+		label: __('Tablet', 'elementify-addons-for-elementor'),
+		icon: FiTablet,
+		width: '768px',
+	},
+	{
+		slug: 'mobile',
+		label: __('Mobile', 'elementify-addons-for-elementor'),
+		icon: FiSmartphone,
+		width: '375px',
+	},
+];
+
 let modalRoot = null;
 
-const TemplateImporter = ({ isOpen, onClose }) => {
-	const ITEMS_PER_LOAD = 12;
+const toLabel = (slug) =>
+	String(slug)
+		.split('-')
+		.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+		.join(' ');
+
+const matchesSearch = (template, term) =>
+	template.title?.toLowerCase().includes(term) ||
+	template.description?.toLowerCase().includes(term) ||
+	template.tags?.some((tag) => String(tag).toLowerCase().includes(term)) ||
+	template.keywords?.some((word) =>
+		String(word).toLowerCase().includes(term)
+	);
+
+/**
+ * Placeholder cards while the list loads.
+ *
+ * @param {Object} props
+ * @param {string} props.type Template type, for the thumbnail shape.
+ */
+const SkeletonGrid = ({ type }) => (
+	<div className="eae-lib-grid" aria-hidden="true">
+		{Array.from({ length: 6 }, (_, i) => (
+			<div key={i} className={`eae-lib-card is-skeleton is-${type}`}>
+				<div className="eae-lib-card__media" />
+				<div className="eae-lib-card__body">
+					<span className="eae-lib-skeleton-line" />
+					<span className="eae-lib-skeleton-line is-short" />
+				</div>
+			</div>
+		))}
+	</div>
+);
+
+const TemplateImporter = ({ isOpen = true, onClose }) => {
 	const [templates, setTemplates] = useState([]);
-	const [loading, setLoading] = useState(false);
-	const [searchTerm, setSearchTerm] = useState('');
-	const [selectedCategory, setSelectedCategory] = useState('all');
-	const [categories, setCategories] = useState([]);
-	const [importingId, setImportingId] = useState(null);
+	const [typeTags, setTypeTags] = useState({});
+	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState(null);
 	const [selectedType, setSelectedType] = useState('section');
-	const [displayedTemplates, setDisplayedTemplates] = useState([]);
-	const [hasMore, setHasMore] = useState(true);
-	const [page, setPage] = useState(1);
-
+	const [selectedCategory, setSelectedCategory] = useState('all');
+	const [searchTerm, setSearchTerm] = useState('');
+	const [shown, setShown] = useState(ITEMS_PER_LOAD);
+	const [importingId, setImportingId] = useState(null);
 	const [previewTemplate, setPreviewTemplate] = useState(null);
 	const [previewLoading, setPreviewLoading] = useState(false);
-	const [viewport, setViewport] = useState(ViewportSize.desktop);
+	const [viewport, setViewport] = useState('desktop');
+	const scrollRef = useRef(null);
 
-	const scrollContainerRef = useRef(null);
-	const filteredTemplatesRef = useRef([]);
-
-	// Filtered templates based on type, category, and search
-	const filteredTemplates = useMemo(() => {
-		let filtered = templates.filter(
-			(template) => template.type === selectedType
-		);
-
-		if (selectedCategory !== 'all') {
-			filtered = filtered.filter((template) =>
-				template.tags?.includes(selectedCategory)
-			);
-		}
-
-		if (searchTerm.trim()) {
-			const term = searchTerm.toLowerCase().trim();
-			filtered = filtered.filter(
-				(template) =>
-					template.title?.toLowerCase().includes(term) ||
-					template.description?.toLowerCase().includes(term) ||
-					template.tags?.some((tag) =>
-						tag.toLowerCase().includes(term)
-					) ||
-					template.keywords?.some((keyword) =>
-						keyword.toLowerCase().includes(term)
+	const fetchData = useCallback(async (forceUpdate = false) => {
+		setLoading(true);
+		setError(null);
+		try {
+			const response = await apiFetch({
+				path: `/elementify-addons-for-elementor/v1/templates${forceUpdate ? '?force_update=true' : ''}`,
+				method: 'GET',
+			});
+			if (!response?.success || !Array.isArray(response.data)) {
+				throw new Error(
+					__(
+						'Failed to load templates.',
+						'elementify-addons-for-elementor'
+					)
+				);
+			}
+			setTemplates(response.data);
+			setTypeTags(response.type_tags || {});
+		} catch (err) {
+			// eslint-disable-next-line no-console -- Keep the cause in the console; the modal shows a friendly message.
+			console.error('Error fetching templates:', err);
+			setError(
+				err.message ||
+					__(
+						'Failed to load templates. Please try again.',
+						'elementify-addons-for-elementor'
 					)
 			);
+			setTemplates([]);
+		} finally {
+			setLoading(false);
 		}
+	}, []);
 
-		filteredTemplatesRef.current = filtered;
-		return filtered;
-	}, [templates, selectedType, selectedCategory, searchTerm]);
-
-	// Initialize displayed templates when filtered templates change
-	useEffect(() => {
-		if (filteredTemplates.length > 0) {
-			const initialDisplay = filteredTemplates.slice(0, ITEMS_PER_LOAD);
-			setDisplayedTemplates(initialDisplay);
-			setHasMore(filteredTemplates.length > ITEMS_PER_LOAD);
-			setPage(1);
-		} else {
-			setDisplayedTemplates([]);
-			setHasMore(false);
-			setPage(1);
-		}
-	}, [filteredTemplates]);
-
-	// Load more templates function
-	const loadMoreTemplates = useCallback(() => {
-		const nextPage = page + 1;
-		const startIndex = nextPage * ITEMS_PER_LOAD - ITEMS_PER_LOAD;
-		const endIndex = startIndex + ITEMS_PER_LOAD;
-
-		const moreTemplates = filteredTemplatesRef.current.slice(
-			startIndex,
-			endIndex
-		);
-
-		if (moreTemplates.length > 0) {
-			setDisplayedTemplates((prev) => [...prev, ...moreTemplates]);
-			setPage(nextPage);
-			setHasMore(endIndex < filteredTemplatesRef.current.length);
-		} else {
-			setHasMore(false);
-		}
-	}, [page]);
-
-	// Fetch templates and categories
+	// One request when the modal opens; switching type filters what is loaded.
 	useEffect(() => {
 		if (isOpen) {
 			fetchData();
 		}
-	}, [isOpen, selectedType]);
+	}, [isOpen, fetchData]);
 
-	const fetchData = useCallback(
-		async (forceUpdate = false) => {
-			setLoading(true);
-			setError(null);
-
-			try {
-				const response = await apiFetch({
-					path: `/elementify-addons-for-elementor/v1/templates${forceUpdate ? '?force_update=true' : ''}`,
-					method: 'GET',
-				});
-
-				if (!response?.success || !Array.isArray(response.data)) {
-					throw new Error(
-						__(
-							'Failed to load templates',
-							'elementify-addons-for-elementor'
-						)
-					);
-				}
-
-				setTemplates(response.data);
-
-				// Extract categories for current type
-				const typeTags = response.type_tags?.[selectedType] || [];
-				const typeCategories = typeTags.map((tag) => ({
-					slug: tag,
-					name: tag
-						.split('-')
-						.map(
-							(word) =>
-								word.charAt(0).toUpperCase() + word.slice(1)
-						)
-						.join(' '),
-				}));
-
-				setCategories([
-					{
-						slug: 'all',
-						name: __(
-							'All Templates',
-							'elementify-addons-for-elementor'
-						),
-					},
-					...typeCategories,
-				]);
-			} catch (err) {
-				// eslint-disable-next-line no-console -- Keep the cause in the console; the modal shows a friendly message.
-				console.error('Error fetching templates:', err);
-				setError(
-					err.message ||
-						__(
-							'Failed to load templates. Please try again.',
-							'elementify-addons-for-elementor'
-						)
-				);
-				setTemplates([]);
-				setCategories([
-					{
-						slug: 'all',
-						name: __(
-							'All Templates',
-							'elementify-addons-for-elementor'
-						),
-					},
-				]);
-			} finally {
-				setLoading(false);
-			}
-		},
-		[selectedType]
+	const ofType = useMemo(
+		() => templates.filter((t) => t.type === selectedType),
+		[templates, selectedType]
 	);
 
-	const handleTypeChange = useCallback((type) => {
+	// Categories for this type, with counts; empty ones are left out.
+	const categories = useMemo(() => {
+		const slugs = new Set(typeTags[selectedType] || []);
+		ofType.forEach((t) => (t.tags || []).forEach((tag) => slugs.add(tag)));
+		return Array.from(slugs)
+			.map((slug) => ({
+				slug,
+				name: toLabel(slug),
+				count: ofType.filter((t) => t.tags?.includes(slug)).length,
+			}))
+			.filter((cat) => cat.count > 0)
+			.sort((a, b) => a.name.localeCompare(b.name));
+	}, [typeTags, selectedType, ofType]);
+
+	const filtered = useMemo(() => {
+		const term = searchTerm.toLowerCase().trim();
+		return ofType.filter(
+			(t) =>
+				(selectedCategory === 'all' ||
+					t.tags?.includes(selectedCategory)) &&
+				(!term || matchesSearch(t, term))
+		);
+	}, [ofType, selectedCategory, searchTerm]);
+
+	// Back to the first batch and the top whenever the list changes.
+	useEffect(() => {
+		setShown(ITEMS_PER_LOAD);
+		if (scrollRef.current) {
+			scrollRef.current.scrollTop = 0;
+		}
+	}, [filtered]);
+
+	const visible = filtered.slice(0, shown);
+
+	const changeType = (type) => {
 		setSelectedType(type);
 		setSelectedCategory('all');
-	}, []);
+	};
+
+	const clearFilters = () => {
+		setSearchTerm('');
+		setSelectedCategory('all');
+	};
 
 	const importTemplate = useCallback(
 		async (template) => {
@@ -236,12 +235,12 @@ const TemplateImporter = ({ isOpen, onClose }) => {
 				);
 				return;
 			}
-
 			setImportingId(template.id);
 			setError(null);
 
 			try {
-				if (!window.elementor) {
+				const editor = window.elementor;
+				if (!editor) {
 					throw new Error(
 						__(
 							'Elementor editor is not available.',
@@ -249,20 +248,16 @@ const TemplateImporter = ({ isOpen, onClose }) => {
 						)
 					);
 				}
-
-				// Get current post ID
-				let postId = 0;
-				const currentDocument = window.elementor.documents.getCurrent();
-				if (currentDocument?.config?.id) {
-					postId = currentDocument.config.id;
-				} else if (window.elementor.config?.document?.id) {
-					postId = window.elementor.config.document.id;
-				}
+				const postId =
+					editor.documents?.getCurrent()?.config?.id ||
+					editor.config?.document?.id ||
+					0;
 
 				const response = await fetch(
 					window.etiSettings?.ajaxUrl || window.ajaxurl,
 					{
 						method: 'POST',
+						credentials: 'same-origin',
 						headers: {
 							'Content-Type': 'application/x-www-form-urlencoded',
 						},
@@ -281,52 +276,44 @@ const TemplateImporter = ({ isOpen, onClose }) => {
 						}),
 					}
 				);
-
-				const data = await response.json();
+				const data = await response.json().catch(() => null);
 
 				if (!data?.success) {
-					throw new Error(data?.message || 'Template import failed');
+					// wp_send_json_error() puts the message under data.
+					throw new Error(
+						data?.data?.message ||
+							__(
+								'Template import failed.',
+								'elementify-addons-for-elementor'
+							)
+					);
 				}
 
-				if (data.data?.elements && window.elementor) {
-					const content =
-						typeof data.data.elements === 'string'
-							? JSON.parse(data.data.elements)
-							: data.data.elements;
+				const elements =
+					typeof data.data?.elements === 'string'
+						? JSON.parse(data.data.elements)
+						: data.data?.elements;
+				const container = editor.getPreviewContainer?.();
 
-					const container = elementor.getPreviewContainer();
-
-					if (container && Array.isArray(content)) {
-						content.forEach((elementData) => {
-							$e.run('document/elements/create', {
-								container,
-								model: elementData,
-								options: { at: container.children.length },
-							});
+				if (container && Array.isArray(elements)) {
+					elements.forEach((model) => {
+						window.$e.run('document/elements/create', {
+							container,
+							model,
+							options: { at: container.children.length },
 						});
-					}
-
-					elementor.notifications.showToast({
-						message:
-							data.data.message ||
-							__(
-								'Template imported successfully!',
-								'elementify-addons-for-elementor'
-							),
-						type: 'success',
-					});
-				} else {
-					elementor.notifications.showToast({
-						message:
-							data.data?.message ||
-							__(
-								'Template imported.',
-								'elementify-addons-for-elementor'
-							),
-						type: 'success',
 					});
 				}
 
+				editor.notifications?.showToast({
+					message:
+						data.data?.message ||
+						__(
+							'Template imported.',
+							'elementify-addons-for-elementor'
+						),
+					type: 'success',
+				});
 				onClose();
 			} catch (err) {
 				// eslint-disable-next-line no-console -- Keep the cause in the console; the modal shows a friendly message.
@@ -345,28 +332,18 @@ const TemplateImporter = ({ isOpen, onClose }) => {
 		[onClose]
 	);
 
-	const handlePreview = useCallback((template) => {
+	const openPreview = useCallback((template) => {
 		if (!template?.url) {
-			if (window.elementor?.notifications?.showToast) {
-				window.elementor.notifications.showToast({
-					message: __(
-						'Preview not available.',
-						'elementify-addons-for-elementor'
-					),
-					type: 'warning',
-				});
-			} else {
-				// eslint-disable-next-line no-alert -- Fallback only when Elementor's toast API is unavailable.
-				alert(
-					__(
-						'Preview not available for this template.',
-						'elementify-addons-for-elementor'
-					)
-				);
-			}
+			window.elementor?.notifications?.showToast({
+				message: __(
+					'Preview not available.',
+					'elementify-addons-for-elementor'
+				),
+				type: 'warning',
+			});
 			return;
 		}
-
+		setViewport('desktop');
 		setPreviewLoading(true);
 		setPreviewTemplate(template);
 	}, []);
@@ -376,442 +353,356 @@ const TemplateImporter = ({ isOpen, onClose }) => {
 		setPreviewLoading(false);
 	}, []);
 
-	const handleClose = useCallback(() => {
-		onClose?.();
-	}, [onClose]);
+	// Escape in the preview goes back to the list; in the list it closes.
+	const onKeyDown = (event) => {
+		if (event.key === 'Escape' && previewTemplate) {
+			event.stopPropagation();
+			closePreview();
+		}
+	};
 
-	const handleSearchChange = useCallback((value) => {
-		setSearchTerm(value || '');
-	}, []);
+	const isPreview = !!previewTemplate;
+	const typeLabel = TYPES.find((t) => t.slug === selectedType)?.label;
 
-	const handleCategoryChange = useCallback((categorySlug) => {
-		setSelectedCategory(categorySlug);
-	}, []);
+	const header = (
+		<header className="eae-lib-header">
+			<div className="eae-lib-header__start">
+				{isPreview ? (
+					<>
+						<Button
+							className="eae-lib-back"
+							icon={<FiChevronLeft />}
+							onClick={closePreview}
+						>
+							{__(
+								'Back to Library',
+								'elementify-addons-for-elementor'
+							)}
+						</Button>
+						<h2 className="eae-lib-header__title is-preview">
+							{previewTemplate.title}
+						</h2>
+					</>
+				) : (
+					<>
+						<img src={logo} alt="" className="eae-lib-logo" />
+						<h2 className="eae-lib-header__title">
+							{__(
+								'Template Library',
+								'elementify-addons-for-elementor'
+							)}
+						</h2>
+					</>
+				)}
+			</div>
 
-	const handleClearFilters = useCallback(() => {
-		setSearchTerm('');
-		setSelectedCategory('all');
-	}, []);
+			<div className="eae-lib-header__center">
+				<div
+					className="eae-lib-segmented"
+					role="group"
+					aria-label={
+						isPreview
+							? __(
+									'Preview width',
+									'elementify-addons-for-elementor'
+								)
+							: __(
+									'Template type',
+									'elementify-addons-for-elementor'
+								)
+					}
+				>
+					{(isPreview ? VIEWPORTS : TYPES).map((item) => {
+						const ItemIcon = item.icon;
+						const active = isPreview
+							? viewport === item.slug
+							: selectedType === item.slug;
+						return (
+							<button
+								key={item.slug}
+								type="button"
+								className={classNames(
+									'eae-lib-segmented__btn',
+									{
+										'is-active': active,
+									}
+								)}
+								aria-pressed={active}
+								aria-label={isPreview ? item.label : undefined}
+								title={isPreview ? item.label : undefined}
+								onClick={() =>
+									isPreview
+										? setViewport(item.slug)
+										: changeType(item.slug)
+								}
+							>
+								<ItemIcon aria-hidden="true" />
+								{!isPreview && <span>{item.label}</span>}
+							</button>
+						);
+					})}
+				</div>
+			</div>
 
-	const categoryTabs = useMemo(
-		() => categories.map((cat) => ({ name: cat.slug, title: cat.name })),
-		[categories]
+			<div className="eae-lib-header__end">
+				{isPreview ? (
+					<Button
+						variant="primary"
+						className="eae-lib-import"
+						icon={importingId ? <Spinner /> : <FiDownload />}
+						onClick={() => importTemplate(previewTemplate)}
+						disabled={!!importingId}
+						isBusy={!!importingId}
+					>
+						{importingId
+							? __(
+									'Importing…',
+									'elementify-addons-for-elementor'
+								)
+							: __('Import', 'elementify-addons-for-elementor')}
+					</Button>
+				) : (
+					<Button
+						className="eae-lib-icon-btn"
+						icon={<FiRefreshCw />}
+						label={__(
+							'Refresh library',
+							'elementify-addons-for-elementor'
+						)}
+						onClick={() => fetchData(true)}
+						disabled={loading}
+					/>
+				)}
+				<Button
+					className="eae-lib-icon-btn"
+					icon={<FiX />}
+					label={__('Close', 'elementify-addons-for-elementor')}
+					onClick={onClose}
+				/>
+			</div>
+		</header>
 	);
 
-	const renderCategoryTab = useCallback((tab) => {
-		return <span style={{ display: 'none' }}>{tab.title}</span>;
-	}, []);
+	const errorNotice = error && (
+		<div className="eae-lib-error" role="alert">
+			<span>{error}</span>
+			<Button
+				className="eae-lib-icon-btn"
+				icon={<FiX />}
+				label={__('Dismiss', 'elementify-addons-for-elementor')}
+				onClick={() => setError(null)}
+			/>
+		</div>
+	);
+
+	const preview = isPreview && (
+		<div className="eae-lib-preview">
+			{errorNotice}
+			<div className="eae-lib-preview__stage">
+				{previewLoading && (
+					<div className="eae-lib-preview__loading">
+						<Spinner />
+						<span>
+							{__(
+								'Loading preview…',
+								'elementify-addons-for-elementor'
+							)}
+						</span>
+					</div>
+				)}
+				<iframe
+					className="eae-lib-preview__frame"
+					style={{
+						width: VIEWPORTS.find((v) => v.slug === viewport)
+							?.width,
+					}}
+					src={previewTemplate.url}
+					title={sprintf(
+						/* translators: %s: template name. */
+						__('Preview: %s', 'elementify-addons-for-elementor'),
+						previewTemplate.title
+					)}
+					onLoad={() => setPreviewLoading(false)}
+				/>
+			</div>
+		</div>
+	);
+
+	let results;
+	if (loading) {
+		results = <SkeletonGrid type={selectedType} />;
+	} else if (!filtered.length) {
+		const filteredOut = searchTerm || selectedCategory !== 'all';
+		results = (
+			<div className="eae-lib-empty">
+				<FiInbox aria-hidden="true" />
+				<p>
+					{filteredOut
+						? __(
+								'No templates match your search.',
+								'elementify-addons-for-elementor'
+							)
+						: __(
+								'No templates available yet.',
+								'elementify-addons-for-elementor'
+							)}
+				</p>
+				{filteredOut && (
+					<Button variant="secondary" onClick={clearFilters}>
+						{__('Clear filters', 'elementify-addons-for-elementor')}
+					</Button>
+				)}
+			</div>
+		);
+	} else {
+		results = (
+			<InfiniteScroll
+				dataLength={visible.length}
+				next={() => setShown((n) => n + ITEMS_PER_LOAD)}
+				hasMore={visible.length < filtered.length}
+				loader={
+					<div className="eae-lib-more">
+						<Spinner />
+					</div>
+				}
+				scrollableTarget={SCROLL_ID}
+				style={{ overflow: 'visible' }}
+			>
+				<div className="eae-lib-grid">
+					{visible.map((template) => (
+						<TemplateCard
+							key={template.id}
+							template={template}
+							onImport={importTemplate}
+							onPreview={openPreview}
+							importingId={importingId}
+							isImporting={!!importingId}
+						/>
+					))}
+				</div>
+			</InfiniteScroll>
+		);
+	}
+
+	const library = !isPreview && (
+		<div className="eae-lib-body">
+			<nav
+				className="eae-lib-sidebar"
+				aria-label={__('Categories', 'elementify-addons-for-elementor')}
+			>
+				<p className="eae-lib-sidebar__heading">
+					{__('Categories', 'elementify-addons-for-elementor')}
+				</p>
+				<ul>
+					{[
+						{
+							slug: 'all',
+							name: sprintf(
+								/* translators: %s: "Blocks" or "Pages". */
+								__('All %s', 'elementify-addons-for-elementor'),
+								typeLabel
+							),
+							count: ofType.length,
+						},
+						...categories,
+					].map((cat) => (
+						<li key={cat.slug}>
+							<button
+								type="button"
+								className={classNames('eae-lib-cat', {
+									'is-active': selectedCategory === cat.slug,
+								})}
+								aria-pressed={selectedCategory === cat.slug}
+								onClick={() => setSelectedCategory(cat.slug)}
+								disabled={loading}
+							>
+								<span>{cat.name}</span>
+								<span className="eae-lib-cat__count">
+									{loading ? '' : cat.count}
+								</span>
+							</button>
+						</li>
+					))}
+				</ul>
+			</nav>
+
+			<section className="eae-lib-main">
+				<div className="eae-lib-toolbar">
+					<SearchControl
+						__nextHasNoMarginBottom
+						className="eae-lib-search"
+						value={searchTerm}
+						onChange={(value) => setSearchTerm(value || '')}
+						placeholder={__(
+							'Search templates…',
+							'elementify-addons-for-elementor'
+						)}
+						label={__(
+							'Search templates',
+							'elementify-addons-for-elementor'
+						)}
+					/>
+					<span className="eae-lib-count" aria-live="polite">
+						{!loading &&
+							sprintf(
+								/* translators: %d: number of templates. */
+								_n(
+									'%d template',
+									'%d templates',
+									filtered.length,
+									'elementify-addons-for-elementor'
+								),
+								filtered.length
+							)}
+					</span>
+				</div>
+				{errorNotice}
+				<div
+					className={`eae-lib-scroll eae-type-${selectedType}`}
+					id={SCROLL_ID}
+					ref={scrollRef}
+				>
+					{results}
+				</div>
+			</section>
+		</div>
+	);
 
 	if (!isOpen) {
 		return null;
 	}
 
 	return (
-		<>
-			<Modal
-				title={__(
-					'Import Templates',
-					'elementify-addons-for-elementor'
-				)}
-				onRequestClose={handleClose}
-				className="eae-template-modal"
-				isDismissible
-				shouldCloseOnClickOutside={!previewTemplate}
-				shouldCloseOnEsc={!previewTemplate}
-			>
-				<div className="eae-modal-header">
-					<Flex align="center" justify="space-between">
-						<FlexBlock>
-							{previewTemplate ? (
-								<div className="eae-preview-actions">
-									<Button
-										icon={<FiChevronLeft />}
-										onClick={closePreview}
-										variant="secondary"
-										className="inline-flex items-center cursor-pointer"
-									>
-										{__(
-											'Back to Library',
-											'elementify-addons-for-elementor'
-										)}
-									</Button>
-								</div>
-							) : (
-								// Your else condition content here
-								<div className="eae-logo-wrap">
-									<img
-										src={logo}
-										alt="Elementify"
-										className="eae-modal-logo"
-									/>
-									<h2 className="eae-modal-title">
-										{__(
-											'Library',
-											'elementify-addons-for-elementor'
-										)}
-									</h2>
-								</div>
-							)}
-						</FlexBlock>
-						<FlexBlock>
-							{!previewTemplate && (
-								<ButtonGroup>
-									<Button
-										isPrimary={selectedType === 'section'}
-										onClick={() =>
-											handleTypeChange('section')
-										}
-										icon={<FiBox />}
-									>
-										{__(
-											'Blocks',
-											'elementify-addons-for-elementor'
-										)}
-									</Button>
-									<Button
-										isPrimary={selectedType === 'page'}
-										onClick={() => handleTypeChange('page')}
-										icon={<FiLayout />}
-									>
-										{__(
-											'Pages',
-											'elementify-addons-for-elementor'
-										)}
-									</Button>
-								</ButtonGroup>
-							)}
-						</FlexBlock>
-
-						<FlexItem>
-							<div className="eae-modal-actions">
-								{previewTemplate ? (
-									<Button
-										isPrimary
-										icon={<FiDownload />}
-										onClick={() => {
-											importTemplate(previewTemplate);
-										}}
-										disabled={!!importingId}
-									>
-										{importingId === previewTemplate.id ? (
-											<>
-												<Spinner />
-												{__(
-													'Importing…',
-													'elementify-addons-for-elementor'
-												)}
-											</>
-										) : (
-											<>
-												{__(
-													'Import',
-													'elementify-addons-for-elementor'
-												)}
-											</>
-										)}
-									</Button>
-								) : (
-									// Your else condition content here
-									<Button
-										icon={<FiRefreshCcw />}
-										label={__(
-											'Refresh',
-											'elementify-addons-for-elementor'
-										)}
-										onClick={() => fetchData(true)}
-										disabled={loading}
-										variant="secondary"
-									/>
-								)}
-
-								<Button
-									icon={<FiX />}
-									label={__(
-										'Close',
-										'elementify-addons-for-elementor'
-									)}
-									onClick={handleClose}
-									variant="secondary"
-								/>
-							</div>
-						</FlexItem>
-					</Flex>
-				</div>
-
-				<div className="eae-modal-body">
-					{previewTemplate ? (
-						<div className="eae-preview-container responsive-device-wrapper">
-							{previewLoading && (
-								<div className="eae-preview-loading">
-									<Spinner />
-									<p>
-										{__(
-											'Loading preview…',
-											'elementify-addons-for-elementor'
-										)}
-									</p>
-								</div>
-							)}
-
-							<div className="eae-viewport-buttons">
-								<button
-									type="button"
-									className={classNames('eae-viewport-btn', {
-										active:
-											viewport === ViewportSize.desktop,
-									})}
-									onClick={() =>
-										setViewport(ViewportSize.desktop)
-									}
-									aria-pressed={
-										viewport === ViewportSize.desktop
-									}
-								>
-									<FaDesktop />
-								</button>
-								<button
-									type="button"
-									className={classNames('eae-viewport-btn', {
-										active:
-											viewport === ViewportSize.tablet,
-									})}
-									onClick={() =>
-										setViewport(ViewportSize.tablet)
-									}
-									aria-pressed={
-										viewport === ViewportSize.tablet
-									}
-								>
-									<FaTabletAlt />
-								</button>
-
-								<button
-									type="button"
-									className={classNames('eae-viewport-btn', {
-										active:
-											viewport === ViewportSize.mobile,
-									})}
-									onClick={() =>
-										setViewport(ViewportSize.mobile)
-									}
-									aria-pressed={
-										viewport === ViewportSize.mobile
-									}
-								>
-									<FaMobileAlt />
-								</button>
-							</div>
-
-							{/* Iframe viewer */}
-							<div
-								className={classNames('eae-iframe-wrapper', {
-									'is-mobile':
-										viewport === ViewportSize.mobile,
-									'is-tablet':
-										viewport === ViewportSize.tablet,
-									'is-desktop':
-										viewport === ViewportSize.desktop,
-								})}
-							>
-								<ResponsiveIframeViewer
-									src={
-										previewTemplate.url ||
-										'https://demo.elementifywp.com/'
-									}
-									title={
-										previewTemplate.title ||
-										'Template Preview'
-									}
-									onIframeLoad={() =>
-										setPreviewLoading(false)
-									}
-									// Start in desktop mode with your custom size
-									size={viewport}
-									// Your custom dimensions for each toggle button
-									overrideViewportSizes={{
-										[ViewportSize.desktop]: {
-											width: '100%',
-										}, // initial + when clicking desktop button
-										[ViewportSize.tablet]: {
-											width: '768px',
-										},
-										[ViewportSize.mobile]: {
-											width: '375px',
-										},
-									}}
-									enabledControls={[]} // Empty array hides all internal controls
-									loading="lazy"
-								/>
-							</div>
-						</div>
-					) : (
-						<>
-							<div className="eae-search-section">
-								<Flex
-									align="center"
-									justify="space-between"
-									gap={4}
-								>
-									<FlexBlock className="eae-search-wrapper">
-										<SearchControl
-											value={searchTerm}
-											onChange={handleSearchChange}
-											placeholder={__(
-												'Search templates…',
-												'elementify-addons-for-elementor'
-											)}
-											className="eae-search-control"
-											disabled={loading}
-										/>
-										<span className="eae-template-count">
-											{loading
-												? __(
-														'Loading…',
-														'elementify-addons-for-elementor'
-													)
-												: `${filteredTemplates.length} ${__('templates found', 'elementify-addons-for-elementor')}`}
-										</span>
-									</FlexBlock>
-
-									<FlexItem>
-										{categories.length > 1 && !loading && (
-											<HoverDropdown>
-												<div className="eae-category-tabs">
-													<TabPanel
-														tabs={categoryTabs}
-														onSelect={
-															handleCategoryChange
-														}
-														initialTabName={
-															selectedCategory
-														}
-														orientation="horizontal"
-													>
-														{renderCategoryTab}
-													</TabPanel>
-												</div>
-											</HoverDropdown>
-										)}
-									</FlexItem>
-								</Flex>
-							</div>
-
-							{error && (
-								<Notice
-									status="error"
-									isDismissible
-									onRemove={() => setError(null)}
-								>
-									{error}
-								</Notice>
-							)}
-							<div
-								className={`eae-template-grid-container eae-type-${selectedType}`}
-								id="eae-scrollable-container"
-								ref={scrollContainerRef}
-								style={{
-									height: 'calc(100vh - 200px)',
-									overflow: 'auto',
-								}}
-							>
-								{/* eslint-disable-next-line no-nested-ternary -- Loading / error / content switch. */}
-								{loading ? (
-									<div className="eae-loading-state">
-										<Spinner />
-										<p>
-											{__(
-												'Loading templates…',
-												'elementify-addons-for-elementor'
-											)}
-										</p>
-									</div>
-								) : displayedTemplates.length === 0 ? (
-									<div className="eae-no-results">
-										<Icon
-											icon="warning"
-											size={48}
-											className="eae-no-results-icon"
-										/>
-										<p className="eae-no-results-text">
-											{searchTerm ||
-											selectedCategory !== 'all'
-												? __(
-														'No templates found. Try a different search.',
-														'elementify-addons-for-elementor'
-													)
-												: __(
-														'No templates available.',
-														'elementify-addons-for-elementor'
-													)}
-										</p>
-										{(searchTerm ||
-											selectedCategory !== 'all') && (
-											<Button
-												variant="secondary"
-												onClick={handleClearFilters}
-											>
-												{__(
-													'Clear filters',
-													'elementify-addons-for-elementor'
-												)}
-											</Button>
-										)}
-									</div>
-								) : (
-									<InfiniteScroll
-										dataLength={displayedTemplates.length}
-										next={loadMoreTemplates}
-										hasMore={hasMore}
-										loader={
-											<div className="eae-infinite-loader">
-												<Spinner />
-											</div>
-										}
-										scrollableTarget="eae-scrollable-container"
-									>
-										<div className="eae-template-grid">
-											{displayedTemplates.map(
-												(template) => (
-													<TemplateCard
-														key={template.id}
-														template={template}
-														onImport={
-															importTemplate
-														}
-														onPreview={
-															handlePreview
-														}
-														importingId={
-															importingId
-														}
-														isImporting={
-															!!importingId
-														} // Change this line
-													/>
-												)
-											)}
-										</div>
-										{/* Add bottom padding for scrollable space */}
-										<div
-											style={{
-												height: '200px',
-												width: '100%',
-											}}
-										></div>
-									</InfiniteScroll>
-								)}
-							</div>
-						</>
-					)}
-				</div>
-			</Modal>
-		</>
+		<Modal
+			title={__('Template Library', 'elementify-addons-for-elementor')}
+			__experimentalHideHeader
+			onRequestClose={onClose}
+			className={classNames('eae-template-modal', {
+				'is-previewing': isPreview,
+			})}
+			overlayClassName="eae-template-modal-overlay"
+			shouldCloseOnClickOutside={!isPreview}
+			shouldCloseOnEsc={!isPreview}
+		>
+			{/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape handling for the dialog's contents. */}
+			<div className="eae-lib" onKeyDown={onKeyDown}>
+				{header}
+				{preview}
+				{library}
+			</div>
+		</Modal>
 	);
 };
 
-// Modal management functions
+export function closeTemplateImporter() {
+	if (modalRoot) {
+		modalRoot.unmount();
+		modalRoot = null;
+	}
+	document.getElementById('eae-modal-root')?.remove();
+}
+
 export function openTemplateImporter() {
-	// Close existing modal if open
 	closeTemplateImporter();
 
 	const container = document.createElement('div');
@@ -819,30 +710,10 @@ export function openTemplateImporter() {
 	document.body.appendChild(container);
 
 	modalRoot = createRoot(container);
-
-	modalRoot.render(
-		<TemplateImporter
-			isOpen={true}
-			onClose={() => {
-				closeTemplateImporter();
-			}}
-		/>
-	);
+	modalRoot.render(<TemplateImporter onClose={closeTemplateImporter} />);
 }
 
-export function closeTemplateImporter() {
-	if (modalRoot) {
-		modalRoot.unmount();
-		modalRoot = null;
-	}
-
-	const container = document.getElementById('eae-modal-root');
-	if (container && container.parentNode) {
-		container.parentNode.removeChild(container);
-	}
-}
-
-// Expose globally
+// Public globals (used by the editor button and by add-ons).
 if (typeof window !== 'undefined') {
 	window.etiOpenModal = openTemplateImporter;
 	window.etiCloseModal = closeTemplateImporter;

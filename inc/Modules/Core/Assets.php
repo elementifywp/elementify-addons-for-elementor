@@ -22,6 +22,12 @@ class Assets implements Registrable {
 	use Legacy_Instance;
 
 	/**
+	 * Widgets with their own stylesheet and script (assets/src/css/widgets/_<name>.scss,
+	 * assets/src/js/widgets/<name>.js), registered as `elementify-addons-for-elementor-widget-<name>`.
+	 */
+	public const WIDGET_ASSETS = [ 'animated-text', 'form-styler', 'logos-carousel', 'portfolio', 'tabs', 'testimonials' ];
+
+	/**
 	 * {@inheritDoc}
 	 */
 	public function register_hooks(): void {
@@ -81,34 +87,14 @@ class Assets implements Registrable {
 	 * @return void
 	 */
 	public function frontend_assets() {
-
-		// Register styles.
 		$suffix = is_rtl() ? '-rtl' : '';
-		wp_register_style( 'elementify-addons-for-elementor-widget', ELEMENTIFY_ADDONS_FOR_ELEMENTOR_BUILD_PATH_URL . "css/widget{$suffix}.css", [ 'elementify-addons-for-elementor-icons' ], (string) filemtime( ELEMENTIFY_ADDONS_FOR_ELEMENTOR_BUILD_PATH . "/css/widget{$suffix}.css" ), 'all' );
 
-		// Register scripts.
-		$asset_config_file = sprintf( '%s/js/widget.asset.php', ELEMENTIFY_ADDONS_FOR_ELEMENTOR_BUILD_PATH );
-
-		if ( ! file_exists( $asset_config_file ) ) {
-			return;
-		}
-
-		$editor_asset    = include $asset_config_file; // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.UsingVariable -- Generated *.asset.php from the plugin's own build; `include`, not `include_once`, so a second call still gets the array.
-		$js_dependencies = ( ! empty( $editor_asset['dependencies'] ) ) ? $editor_asset['dependencies'] : [];
-		$version         = ( ! empty( $editor_asset['version'] ) ) ? $editor_asset['version'] : filemtime( $asset_config_file );
-
+		// Third-party libraries. Swiper is not here: Elementor registers its own `swiper` handle.
 		wp_register_script(
 			'typed',
 			ELEMENTIFY_ADDONS_FOR_ELEMENTOR_BUILD_PATH_URL . 'libraries/typed/typed.umd.js',
 			[],
 			'2.1.0',
-			true
-		);
-		wp_register_script(
-			'swiper',
-			ELEMENTIFY_ADDONS_FOR_ELEMENTOR_BUILD_PATH_URL . 'libraries/swiper/swiper-bundle.min.js',
-			[],
-			'11.2.10',
 			true
 		);
 		wp_register_script(
@@ -125,13 +111,37 @@ class Assets implements Registrable {
 			'3.0.6',
 			true
 		);
-		wp_register_script(
-			'elementify-addons-for-elementor-widget',
-			ELEMENTIFY_ADDONS_FOR_ELEMENTOR_BUILD_PATH_URL . 'js/widget.js',
-			array_unique( array_merge( $js_dependencies, [ 'jquery' ] ) ),
-			$version,
-			true
-		);
+
+		// One stylesheet and script per widget: Elementor loads them only for the widgets on the page.
+		$handles = [];
+		foreach ( self::WIDGET_ASSETS as $name ) {
+			$handle = 'elementify-addons-for-elementor-widget-' . $name;
+			$css    = "css/widgets/{$name}{$suffix}.css";
+			if ( file_exists( ELEMENTIFY_ADDONS_FOR_ELEMENTOR_BUILD_PATH . $css ) ) {
+				wp_register_style( $handle, ELEMENTIFY_ADDONS_FOR_ELEMENTOR_BUILD_PATH_URL . $css, [ 'elementify-addons-for-elementor-icons' ], (string) filemtime( ELEMENTIFY_ADDONS_FOR_ELEMENTOR_BUILD_PATH . $css ), 'all' );
+			}
+
+			$asset_file = ELEMENTIFY_ADDONS_FOR_ELEMENTOR_BUILD_PATH . "js/widgets/{$name}.asset.php";
+			if ( file_exists( $asset_file ) ) {
+				$asset = include $asset_file; // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.UsingVariable -- Generated *.asset.php from the plugin's own build.
+				wp_register_script(
+					$handle,
+					ELEMENTIFY_ADDONS_FOR_ELEMENTOR_BUILD_PATH_URL . "js/widgets/{$name}.js",
+					array_unique( array_merge( $asset['dependencies'] ?? [], [ 'jquery' ] ) ),
+					(string) ( $asset['version'] ?? filemtime( $asset_file ) ),
+					true
+				);
+			}
+			$handles[] = $handle;
+		}
+
+		/*
+		 * The 1.0 handle that held every widget. It now only pulls in the per-widget files, so
+		 * pages whose Elementor asset cache still lists it, and code that depends on it, get the
+		 * same files once instead of a second copy of every widget.
+		 */
+		wp_register_style( 'elementify-addons-for-elementor-widget', false, array_values( array_filter( $handles, static fn( $h ) => wp_style_is( $h, 'registered' ) ) ), ELEMENTIFY_ADDONS_FOR_ELEMENTOR_VERSION );
+		wp_register_script( 'elementify-addons-for-elementor-widget', false, array_values( array_filter( $handles, static fn( $h ) => wp_script_is( $h, 'registered' ) ) ), ELEMENTIFY_ADDONS_FOR_ELEMENTOR_VERSION, true );
 	}
 
 	/**
@@ -144,7 +154,8 @@ class Assets implements Registrable {
 		// Register styles.
 		$suffix = is_rtl() ? '-rtl' : '';
 		wp_register_style( 'elementify-addons-for-elementor-icons', ELEMENTIFY_ADDONS_FOR_ELEMENTOR_BUILD_PATH_URL . "css/icon{$suffix}.css", [], (string) filemtime( ELEMENTIFY_ADDONS_FOR_ELEMENTOR_BUILD_PATH . "/css/icon{$suffix}.css" ), 'all' );
-		wp_enqueue_style( 'elementify-addons-for-elementor-editor', ELEMENTIFY_ADDONS_FOR_ELEMENTOR_BUILD_PATH_URL . "css/editor{$suffix}.css", [ 'elementify-addons-for-elementor-icons' ], (string) filemtime( ELEMENTIFY_ADDONS_FOR_ELEMENTOR_BUILD_PATH . "/css/editor{$suffix}.css" ), 'all' );
+		// wp-components: the library modal is built from WordPress components, whose styles Elementor's editor does not load.
+		wp_enqueue_style( 'elementify-addons-for-elementor-editor', ELEMENTIFY_ADDONS_FOR_ELEMENTOR_BUILD_PATH_URL . "css/editor{$suffix}.css", [ 'elementify-addons-for-elementor-icons', 'wp-components' ], (string) filemtime( ELEMENTIFY_ADDONS_FOR_ELEMENTOR_BUILD_PATH . "/css/editor{$suffix}.css" ), 'all' );
 
 		// Register scripts.
 		$asset_config_file = sprintf( '%s/js/editor.asset.php', ELEMENTIFY_ADDONS_FOR_ELEMENTOR_BUILD_PATH );

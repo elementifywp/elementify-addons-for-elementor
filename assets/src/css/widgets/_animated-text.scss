@@ -1,3 +1,5 @@
+@use "../abstracts/motion";
+
 $color_1: var(--eae-dynamic-text-color, inherit);
 
 /*--------------------------------------------------------------
@@ -8,3 +10,110 @@ $color_1: var(--eae-dynamic-text-color, inherit);
         color: $color_1;
     }
 }
+// Rotating phrases: all in one grid cell, so the width is the widest phrase
+// and nothing around it moves when the phrase changes.
+.eae-animated-text__rotator {
+    --eae-word-speed: 500ms;
+    display: inline-grid;
+    vertical-align: bottom;
+    overflow: hidden;
+    perspective: 400px;
+}
+
+.eae-animated-text__word {
+    grid-area: 1 / 1;
+    white-space: nowrap;
+    visibility: hidden;
+
+    &.is-active,
+    &.is-leaving {
+        visibility: visible;
+        animation-duration: var(--eae-word-speed);
+        animation-fill-mode: both;
+        animation-timing-function: ease;
+    }
+}
+
+// Before the first change, the first phrase just shows.
+.eae-animated-text__word.is-active:only-child,
+.eae-animated-text__rotator:not(:has(.is-leaving)) > .is-active {
+    animation: none;
+}
+
+@mixin word-effect($name) {
+    .eae-animated-text[data-animation="#{$name}"] {
+        .eae-animated-text__word.is-active {
+            animation-name: eae-at-#{$name}-in;
+        }
+
+        .eae-animated-text__word.is-leaving {
+            animation-name: eae-at-#{$name}-out;
+        }
+    }
+}
+
+@include word-effect("slide");
+@include word-effect("fade");
+@include word-effect("zoom");
+@include word-effect("flip");
+@include word-effect("clip");
+
+@keyframes eae-at-slide-in {
+    from { transform: translateY(100%); opacity: 0; }
+    to { transform: none; opacity: 1; }
+}
+
+@keyframes eae-at-slide-out {
+    from { transform: none; opacity: 1; }
+    to { transform: translateY(-100%); opacity: 0; }
+}
+
+@keyframes eae-at-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes eae-at-fade-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+
+@keyframes eae-at-zoom-in {
+    from { transform: scale(0.6); opacity: 0; }
+    to { transform: none; opacity: 1; }
+}
+
+@keyframes eae-at-zoom-out {
+    from { transform: none; opacity: 1; }
+    to { transform: scale(1.4); opacity: 0; }
+}
+
+@keyframes eae-at-flip-in {
+    from { transform: rotateX(-90deg); opacity: 0; }
+    to { transform: none; opacity: 1; }
+}
+
+@keyframes eae-at-flip-out {
+    from { transform: none; opacity: 1; }
+    to { transform: rotateX(90deg); opacity: 0; }
+}
+
+@keyframes eae-at-clip-in {
+    from { clip-path: inset(0 100% 0 0); }
+    to { clip-path: inset(0 0 0 0); }
+}
+
+@keyframes eae-at-clip-out {
+    from { clip-path: inset(0 0 0 0); }
+    to { clip-path: inset(0 0 0 100%); }
+}
+
+.eae-animated-text__word.is-leaving {
+    pointer-events: none;
+}
+
+.eae-animated-text__word:not(.is-active):not(.is-leaving) {
+    animation: none;
+}
+
+@include motion.reduced-motion("eae-animated-text");

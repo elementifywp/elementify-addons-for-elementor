@@ -18,7 +18,7 @@ use Elementor\Group_Control_Background;
 use Elementor\Group_Control_Border;
 use Elementor\Group_Control_Box_Shadow;
 use Elementor\Group_Control_Image_Size;
-use ElementifyAddons\Utils as ElementifyUtils;
+use Elementor\Group_Control_Typography;
 
 defined( 'ABSPATH' ) || exit; // Exit if accessed directly.
 
@@ -76,7 +76,7 @@ class Logos extends Widget_Base {
 	 * @return array<mixed> CSS style handles.
 	 */
 	public function get_style_depends(): array {
-		return [ 'elementify-addons-for-elementor-widget' ];
+		return [ 'elementify-addons-for-elementor-widget-logos-carousel' ];
 	}
 
 	/**
@@ -86,7 +86,7 @@ class Logos extends Widget_Base {
 	 * @return array<mixed> Script dependencies.
 	 */
 	public function get_script_depends(): array {
-		return [ 'elementify-addons-for-elementor-widget' ];
+		return [ 'elementify-addons-for-elementor-widget-logos-carousel' ];
 	}
 
 	/**
@@ -180,6 +180,73 @@ class Logos extends Widget_Base {
 		);
 
 		$this->add_control(
+			'layout',
+			[
+				'label'     => esc_html__( 'Layout', 'elementify-addons-for-elementor' ),
+				'type'      => Controls_Manager::SELECT,
+				'default'   => 'marquee',
+				'options'   => [
+					'marquee' => esc_html__( 'Scrolling', 'elementify-addons-for-elementor' ),
+					'grid'    => esc_html__( 'Grid', 'elementify-addons-for-elementor' ),
+				],
+				'separator' => 'before',
+			]
+		);
+
+		$this->add_responsive_control(
+			'columns',
+			[
+				'label'           => esc_html__( 'Columns', 'elementify-addons-for-elementor' ),
+				'type'            => Controls_Manager::NUMBER,
+				'min'             => 1,
+				'max'             => 8,
+				'desktop_default' => 4,
+				'tablet_default'  => 3,
+				'mobile_default'  => 2,
+				'condition'       => [ 'layout' => 'grid' ],
+				'selectors'       => [
+					'{{WRAPPER}} .eae-logos' => '--eae-logo-columns: {{VALUE}};',
+				],
+			]
+		);
+
+		$this->add_responsive_control(
+			'logo_gap',
+			[
+				'label'      => esc_html__( 'Gap', 'elementify-addons-for-elementor' ),
+				'type'       => Controls_Manager::SLIDER,
+				'size_units' => [ 'px', 'em', 'rem' ],
+				'range'      => [
+					'px' => [
+						'min' => 0,
+						'max' => 100,
+					],
+				],
+				'selectors'  => [
+					'{{WRAPPER}} .eae-logos' => '--eae-logo-gap: {{SIZE}}{{UNIT}};',
+				],
+			]
+		);
+
+		$this->add_group_control(
+			Group_Control_Image_Size::get_type(),
+			[
+				'name'      => 'logo_thumbnail',
+				'default'   => 'full',
+				'separator' => 'before',
+			]
+		);
+
+		$this->add_control(
+			'show_caption',
+			[
+				'label'       => esc_html__( 'Show Title', 'elementify-addons-for-elementor' ),
+				'type'        => Controls_Manager::SWITCHER,
+				'description' => esc_html__( 'Show each logo\'s title below it.', 'elementify-addons-for-elementor' ),
+			]
+		);
+
+		$this->add_control(
 			'direction',
 			[
 				'label'     => esc_html__( 'Scroll Direction', 'elementify-addons-for-elementor' ),
@@ -190,6 +257,7 @@ class Logos extends Widget_Base {
 					'right' => esc_html__( 'Right', 'elementify-addons-for-elementor' ),
 				],
 				'separator' => 'before',
+				'condition' => [ 'layout' => 'marquee' ],
 			]
 		);
 
@@ -201,6 +269,7 @@ class Logos extends Widget_Base {
 				'default'   => 40,
 				'min'       => 5,
 				'max'       => 100,
+				'condition' => [ 'layout' => 'marquee' ],
 				'selectors' => [
 					'{{WRAPPER}} .eae-logo-scroller' => '--animation-duration: {{VALUE}}s;',
 				],
@@ -227,6 +296,7 @@ class Logos extends Widget_Base {
 					'unit' => 'px',
 					'size' => 200,
 				],
+				'condition'  => [ 'layout' => 'marquee' ],
 				'selectors'  => [
 					'{{WRAPPER}} .eae-logo-item' => 'width: {{SIZE}}{{UNIT}};',
 				],
@@ -246,10 +316,13 @@ class Logos extends Widget_Base {
 		$this->add_control(
 			'pause_on_hover',
 			[
-				'label'     => esc_html__( 'Pause on Hover', 'elementify-addons-for-elementor' ),
-				'type'      => Controls_Manager::SWITCHER,
-				'default'   => 'no',
-				'separator' => 'before',
+				'label'       => esc_html__( 'Pause on Hover', 'elementify-addons-for-elementor' ),
+				'type'        => Controls_Manager::SWITCHER,
+				// It always paused on hover, whatever this said; on by default keeps that.
+				'default'     => 'yes',
+				'separator'   => 'before',
+				'condition'   => [ 'layout' => 'marquee' ],
+				'description' => esc_html__( 'Keyboard focus always pauses it.', 'elementify-addons-for-elementor' ),
 			]
 		);
 
@@ -283,6 +356,21 @@ class Logos extends Widget_Base {
 				],
 				'default'      => 'none',
 				'prefix_class' => 'eae-logo-hover-',
+			]
+		);
+
+		$this->add_control(
+			'logo_transition',
+			[
+				'label'     => esc_html__( 'Hover Transition (ms)', 'elementify-addons-for-elementor' ),
+				'type'      => Controls_Manager::NUMBER,
+				'min'       => 0,
+				'max'       => 3000,
+				'step'      => 50,
+				'condition' => [ 'logo_hover_effect!' => 'none' ],
+				'selectors' => [
+					'{{WRAPPER}} .eae-logos' => '--eae-logo-transition: {{VALUE}}ms;',
+				],
 			]
 		);
 
@@ -343,6 +431,48 @@ class Logos extends Widget_Base {
 		$this->end_controls_section();
 
 		$this->start_controls_section(
+			'caption_style_section',
+			[
+				'label'     => esc_html__( 'Title', 'elementify-addons-for-elementor' ),
+				'tab'       => Controls_Manager::TAB_STYLE,
+				'condition' => [ 'show_caption' => 'yes' ],
+			]
+		);
+
+		$this->add_control(
+			'caption_color',
+			[
+				'label'     => esc_html__( 'Color', 'elementify-addons-for-elementor' ),
+				'type'      => Controls_Manager::COLOR,
+				'selectors' => [
+					'{{WRAPPER}} .eae-logo-caption' => 'color: {{VALUE}};',
+				],
+			]
+		);
+
+		$this->add_group_control(
+			Group_Control_Typography::get_type(),
+			[
+				'name'     => 'caption_typography',
+				'selector' => '{{WRAPPER}} .eae-logo-caption',
+			]
+		);
+
+		$this->add_responsive_control(
+			'caption_spacing',
+			[
+				'label'      => esc_html__( 'Spacing', 'elementify-addons-for-elementor' ),
+				'type'       => Controls_Manager::SLIDER,
+				'size_units' => [ 'px', 'em' ],
+				'selectors'  => [
+					'{{WRAPPER}} .eae-logo-caption' => 'margin-top: {{SIZE}}{{UNIT}};',
+				],
+			]
+		);
+
+		$this->end_controls_section();
+
+		$this->start_controls_section(
 			'container_style_section',
 			[
 				'label' => esc_html__( 'Container', 'elementify-addons-for-elementor' ),
@@ -387,31 +517,68 @@ class Logos extends Widget_Base {
 	}
 
 	/**
+	 * Alt text for a logo: its title; for a linked logo without one, the
+	 * link's host, so the link has a name; otherwise the media library alt.
+	 *
+	 * @since 1.1.0
+	 * @param array<mixed> $logo   Logo data.
+	 * @param bool         $linked Whether the logo is a link.
+	 * @return string Plain text.
+	 */
+	protected function get_logo_alt( array $logo, bool $linked ): string {
+		$title = trim( wp_strip_all_tags( (string) ( $logo['logo_title'] ?? '' ) ) );
+		if ( '' !== $title ) {
+			return $title;
+		}
+		if ( $linked ) {
+			$host = wp_parse_url( (string) $logo['logo_link']['url'], PHP_URL_HOST );
+			if ( is_string( $host ) && '' !== $host ) {
+				return preg_replace( '/^www\./', '', $host ) ?? $host;
+			}
+		}
+		$id = absint( $logo['logo_image']['id'] ?? 0 );
+		return $id ? trim( (string) get_post_meta( $id, '_wp_attachment_image_alt', true ) ) : '';
+	}
+
+	/**
 	 * Render the logo image.
+	 *
+	 * Media library images use the chosen Image Size (with srcset, width and
+	 * height); other URLs (the placeholder, external images) print as given.
 	 *
 	 * @since 1.0.0
 	 * @param array<mixed> $logo Logo data.
+	 * @param string       $alt  Alt text.
 	 * @return string HTML for the logo image.
 	 */
-	protected function render_logo_image( array $logo ): string {
+	protected function render_logo_image( array $logo, string $alt = '' ): string {
 		if ( empty( $logo['logo_image']['url'] ) ) {
 			return '';
 		}
 
-		$settings  = [];
-		$image_src = esc_url( $logo['logo_image']['url'] );
-		$image_id  = attachment_url_to_postid( $image_src );
+		$settings = $this->get_settings_for_display();
+		$id       = absint( $logo['logo_image']['id'] ?? 0 );
+		$attrs    = [
+			'class'    => 'eae-logo-img',
+			'alt'      => $alt,
+			'loading'  => 'lazy',
+			'decoding' => 'async',
+		];
 
-		if ( ! $image_id ) {
-			return sprintf(
-				'<img src="%s" alt="%s" class="eae-logo-img" />',
-				esc_url( $image_src ),
-				esc_attr( $logo['logo_title'] ?? '' )
-			);
+		if ( $id && wp_attachment_is_image( $id ) ) {
+			$size = (string) ( $settings['logo_thumbnail_size'] ?? 'full' );
+			if ( 'custom' !== $size ) {
+				// WordPress adds loading and decoding itself (and leaves them off where it should).
+				unset( $attrs['loading'], $attrs['decoding'] );
+				return wp_get_attachment_image( $id, '' !== $size ? $size : 'full', false, $attrs );
+			}
+			$src = Group_Control_Image_Size::get_attachment_image_src( (string) $id, 'logo_thumbnail', $settings );
+			if ( $src ) {
+				return sprintf( '<img src="%s" %s />', esc_url( $src ), $this->render_html_attributes( $attrs ) );
+			}
 		}
 
-		$settings['image_data'] = ElementifyUtils::get_image_data( $image_id, $image_src, 'thumbnail' );
-		return Group_Control_Image_Size::get_attachment_image_html( $settings, 'thumbnail', 'image_data' );
+		return sprintf( '<img src="%s" %s />', esc_url( $logo['logo_image']['url'] ), $this->render_html_attributes( $attrs ) );
 	}
 
 	/**
@@ -422,19 +589,24 @@ class Logos extends Widget_Base {
 	protected function render(): void {
 		$settings = $this->get_settings_for_display();
 
-		if ( empty( $settings['logos_list'] ) ) {
+		if ( empty( $settings['logos_list'] ) || ! is_array( $settings['logos_list'] ) ) {
 			return;
 		}
+
+		$layout       = 'grid' === ( $settings['layout'] ?? '' ) ? 'grid' : 'marquee';
+		$links_on     = 'yes' === ( $settings['enable_links'] ?? '' );
+		$show_caption = 'yes' === ( $settings['show_caption'] ?? '' );
 
 		$this->add_render_attribute(
 			[
 				'wrapper'        => [
-					'class' => 'eae-logos',
+					'class' => [ 'eae-logos', 'eae-logos--' . $layout ],
 				],
 				'scroller'       => [
 					'class'            => 'eae-logo-scroller',
-					'data-direction'   => esc_attr( $settings['direction'] ),
-					'data-pause-hover' => esc_attr( $settings['pause_on_hover'] ),
+					'data-layout'      => $layout,
+					'data-direction'   => 'right' === ( $settings['direction'] ?? '' ) ? 'right' : 'left',
+					'data-pause-hover' => 'yes' === ( $settings['pause_on_hover'] ?? '' ) ? 'yes' : 'no',
 				],
 				'scroller-inner' => [
 					'class' => 'eae-logo-scroller__inner scroller__inner',
@@ -447,39 +619,32 @@ class Logos extends Widget_Base {
 			<div <?php $this->print_render_attribute_string( 'scroller' ); ?>>
 				<ul <?php $this->print_render_attribute_string( 'scroller-inner' ); ?>>
 					<?php
-					foreach ( $settings['logos_list'] as $item ) :
+					foreach ( $settings['logos_list'] as $index => $item ) :
 						if ( empty( $item['logo_image']['url'] ) ) {
 							continue;
 						}
 
-						$logo_link_attr = [
-							'class'      => 'eae-logo-link',
-							'aria-label' => esc_attr( $item['logo_title'] ?? '' ),
-						];
+						$linked  = $links_on && ! empty( $item['logo_link']['url'] );
+						$alt     = $this->get_logo_alt( $item, $linked );
+						$caption = $show_caption ? trim( wp_strip_all_tags( (string) ( $item['logo_title'] ?? '' ) ) ) : '';
+						$figure  = '<figure class="eae-logo-image">' . $this->render_logo_image( $item, $alt )
+							. ( '' !== $caption ? '<figcaption class="eae-logo-caption">' . esc_html( $caption ) . '</figcaption>' : '' )
+							. '</figure>';
 
-						if ( 'yes' === $settings['enable_links'] && ! empty( $item['logo_link']['url'] ) ) {
-							$logo_link_attr['href'] = esc_url( $item['logo_link']['url'] );
-
-							if ( $item['logo_link']['is_external'] ) {
-								$logo_link_attr['target'] = '_blank';
-							}
-
-							if ( $item['logo_link']['nofollow'] ) {
-								$logo_link_attr['rel'] = 'nofollow';
-							}
+						if ( $linked ) {
+							$link_key = 'logo-link-' . $index;
+							$this->add_render_attribute( $link_key, 'class', 'eae-logo-link' );
+							// Native: target, rel and the link's custom attributes, escaped.
+							$this->add_link_attributes( $link_key, $item['logo_link'] );
 						}
 						?>
 						<li class="eae-logo-item">
-							<?php if ( 'yes' === $settings['enable_links'] && ! empty( $item['logo_link']['url'] ) ) : ?>
-								<a <?php echo wp_kses_post( $this->render_html_attributes( $logo_link_attr ) ); ?>>
-									<figure class="eae-logo-image">
-										<?php echo wp_kses_post( $this->render_logo_image( $item ) ); ?>
-									</figure>
+							<?php if ( $linked ) : ?>
+								<a <?php $this->print_render_attribute_string( $link_key ); ?>>
+									<?php echo wp_kses( $figure, $this->allowed_figure_html() ); ?>
 								</a>
 							<?php else : ?>
-								<figure class="eae-logo-image">
-									<?php echo wp_kses_post( $this->render_logo_image( $item ) ); ?>
-								</figure>
+								<?php echo wp_kses( $figure, $this->allowed_figure_html() ); ?>
 							<?php endif; ?>
 						</li>
 					<?php endforeach; ?>
@@ -487,6 +652,31 @@ class Logos extends Widget_Base {
 			</div>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Allowed HTML for a logo: post HTML, plus the responsive image attributes
+	 * wp_kses_post() strips (srcset, sizes, decoding, fetchpriority).
+	 *
+	 * @since 1.1.0
+	 * @return array<string, array<string, bool>>
+	 */
+	protected function allowed_figure_html(): array {
+		static $allowed = null;
+		if ( null === $allowed ) {
+			$allowed        = wp_kses_allowed_html( 'post' );
+			$allowed['img'] = array_merge(
+				$allowed['img'] ?? [],
+				[
+					'srcset'        => true,
+					'sizes'         => true,
+					'decoding'      => true,
+					'fetchpriority' => true,
+					'loading'       => true,
+				]
+			);
+		}
+		return $allowed;
 	}
 
 	/**

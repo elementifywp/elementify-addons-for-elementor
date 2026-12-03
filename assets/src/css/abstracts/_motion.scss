@@ -1,0 +1,13 @@
+// Visitors who ask for less motion: transitions and animations finish at once.
+// The JS-driven motion (typing, autoplay, filtering) is handled in each widget's script.
+@mixin reduced-motion($widget) {
+	@media (prefers-reduced-motion: reduce) {
+		.elementor-widget-#{$widget},
+		.elementor-widget-#{$widget} * {
+			animation-duration: 0.01ms !important;
+			animation-iteration-count: 1 !important;
+			transition-duration: 0.01ms !important;
+			scroll-behavior: auto !important;
+		}
+	}
+}

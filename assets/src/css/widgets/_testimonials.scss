@@ -1,3 +1,5 @@
+@use "../abstracts/motion";
+
 /*--------------------------------------------------------------
 # Testimonials
 --------------------------------------------------------------*/
@@ -24,6 +26,11 @@
                 width: 50px;
                 border-radius: 10px;
             }
+
+            &:focus-visible {
+                outline: 2px solid currentColor;
+                outline-offset: 2px;
+            }
         }
 
         .swiper-button-next,
@@ -36,9 +43,21 @@
             border-radius: 50%;
             top: calc(50% - 15px);
             transform: translate(0) !important;
+            // Arrows are <button>s: drop theme button styles.
+            border: 0;
+            box-shadow: none;
+            color: inherit;
+            font: inherit;
+            line-height: 1;
+            cursor: pointer;
 
             &:hover {
                 opacity: 1;
+            }
+
+            &:focus-visible {
+                outline: 2px solid currentColor;
+                outline-offset: 2px;
             }
 
             &::after {
@@ -180,4 +199,98 @@
     &__author-review-name {
         width: calc(100% - 60px);
     }
+
+    &__author-meta {
+        font-size: 14px;
+        line-height: 1.4;
+        margin: 2px 0 4px;
+    }
 }
+
+.eae-testimonials__designation + .eae-testimonials__company::before {
+    content: ", ";
+}
+
+// Grid display: same markup, laid out as a grid; no slider styling.
+.eae-testimonials--grid {
+    .swiper.eae-testimonials-swiper {
+        padding: 0;
+        overflow: visible;
+    }
+
+    .eae-testimonials-swiper .swiper-wrapper {
+        display: grid;
+        grid-template-columns: repeat(var(--eae-columns, 2), minmax(0, 1fr));
+        gap: var(--eae-gap, 15px);
+        transform: none;
+    }
+
+    .eae-testimonials__item.swiper-slide {
+        width: auto;
+        height: auto;
+        transform: none;
+        opacity: 1;
+    }
+}
+
+// Layouts. The author block steps aside (display: contents) so the avatar
+// can move without changing the markup. Classic is the original design.
+.eae-testimonials-layout-image-top,
+.eae-testimonials-layout-image-left {
+    .eae-testimonials__author-info,
+    .eae-testimonials__author-detail {
+        display: contents;
+    }
+
+    .eae-testimonials__author-avatar-wrap {
+        margin: 0;
+        flex-shrink: 0;
+    }
+
+    .eae-testimonials__author-review-name {
+        width: auto;
+        padding-right: 40px;
+    }
+}
+
+.eae-testimonials-layout-image-top {
+    .eae-testimonials__item {
+        align-items: center;
+        text-align: center;
+    }
+
+    .eae-testimonials__author-avatar-wrap {
+        order: -1;
+        margin-bottom: 15px;
+    }
+
+    .eae-testimonials__author-review-name {
+        padding-left: 40px;
+    }
+}
+
+.eae-testimonials-layout-image-left {
+    .eae-testimonials__item {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        column-gap: 20px;
+        align-content: start;
+    }
+
+    .eae-testimonials__author-avatar-wrap {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+    }
+
+    .eae-testimonials__content,
+    .eae-testimonials__author-review-name {
+        grid-column: 2;
+    }
+}
+
+.eae-testimonials-layout-image-top .eae-testimonials__author-link,
+.eae-testimonials-layout-image-left .eae-testimonials__author-link {
+    right: 20px;
+    bottom: 20px;
+}
+@include motion.reduced-motion("eae-testimonials");

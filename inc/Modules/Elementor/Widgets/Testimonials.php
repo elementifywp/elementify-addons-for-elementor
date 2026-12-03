@@ -84,7 +84,7 @@ class Testimonials extends Widget_Base {
 	 * @return array<mixed> CSS style handles.
 	 */
 	public function get_style_depends(): array {
-		return [ 'swiper', 'elementify-addons-for-elementor-widget' ];
+		return [ 'swiper', 'elementify-addons-for-elementor-widget-testimonials' ];
 	}
 
 	/**
@@ -95,7 +95,7 @@ class Testimonials extends Widget_Base {
 	 * @return array<mixed> JS script handles.
 	 */
 	public function get_script_depends(): array {
-		return [ 'swiper', 'elementify-addons-for-elementor-widget' ];
+		return [ 'swiper', 'elementify-addons-for-elementor-widget-testimonials' ];
 	}
 
 	/**
@@ -142,6 +142,27 @@ class Testimonials extends Widget_Base {
 			'author',
 			[
 				'label'       => esc_html__( 'Author', 'elementify-addons-for-elementor' ),
+				'type'        => Controls_Manager::TEXT,
+				'dynamic'     => [ 'active' => true ],
+				'label_block' => true,
+			]
+		);
+
+		$repeater->add_control(
+			'designation',
+			[
+				'label'       => esc_html__( 'Designation', 'elementify-addons-for-elementor' ),
+				'type'        => Controls_Manager::TEXT,
+				'dynamic'     => [ 'active' => true ],
+				'placeholder' => esc_html__( 'Marketing Director', 'elementify-addons-for-elementor' ),
+				'label_block' => true,
+			]
+		);
+
+		$repeater->add_control(
+			'company',
+			[
+				'label'       => esc_html__( 'Company', 'elementify-addons-for-elementor' ),
 				'type'        => Controls_Manager::TEXT,
 				'dynamic'     => [ 'active' => true ],
 				'label_block' => true,
@@ -235,6 +256,35 @@ class Testimonials extends Widget_Base {
 		);
 
 		$this->add_control(
+			'display_mode',
+			[
+				'label'     => esc_html__( 'Display', 'elementify-addons-for-elementor' ),
+				'type'      => Controls_Manager::SELECT,
+				'options'   => [
+					'carousel' => esc_html__( 'Carousel', 'elementify-addons-for-elementor' ),
+					'grid'     => esc_html__( 'Grid', 'elementify-addons-for-elementor' ),
+				],
+				'default'   => 'carousel',
+				'separator' => 'before',
+			]
+		);
+
+		$this->add_control(
+			'layout',
+			[
+				'label'        => esc_html__( 'Layout', 'elementify-addons-for-elementor' ),
+				'type'         => Controls_Manager::SELECT,
+				'options'      => [
+					'classic'    => esc_html__( 'Classic', 'elementify-addons-for-elementor' ),
+					'image-top'  => esc_html__( 'Image Top', 'elementify-addons-for-elementor' ),
+					'image-left' => esc_html__( 'Image Left', 'elementify-addons-for-elementor' ),
+				],
+				'default'      => 'classic',
+				'prefix_class' => 'eae-testimonials-layout-',
+			]
+		);
+
+		$this->add_control(
 			'headline_tag',
 			[
 				'label'     => esc_html__( 'Headline Tag', 'elementify-addons-for-elementor' ),
@@ -291,6 +341,7 @@ class Testimonials extends Widget_Base {
 			[
 				'label'     => esc_html__( 'Show Pagination', 'elementify-addons-for-elementor' ),
 				'type'      => Controls_Manager::SWITCHER,
+				'condition' => [ 'display_mode' => 'carousel' ],
 				'default'   => 'yes',
 				'separator' => 'before',
 			]
@@ -301,6 +352,7 @@ class Testimonials extends Widget_Base {
 			[
 				'label'     => esc_html__( 'Show Navigation', 'elementify-addons-for-elementor' ),
 				'type'      => Controls_Manager::SWITCHER,
+				'condition' => [ 'display_mode' => 'carousel' ],
 				'separator' => 'before',
 			]
 		);
@@ -328,6 +380,21 @@ class Testimonials extends Widget_Base {
 				'selectors' => [
 					'{{WRAPPER}} .eae-testimonials-swiper .swiper-wrapper' => 'align-items: {{VALUE}}',
 				],
+				'condition' => [ 'equal_height!' => 'yes' ],
+				'separator' => 'before',
+			]
+		);
+
+		// After `alignment`, so its rule wins when both are printed.
+		$this->add_control(
+			'equal_height',
+			[
+				'label'     => esc_html__( 'Equal Height', 'elementify-addons-for-elementor' ),
+				'type'      => Controls_Manager::SWITCHER,
+				'selectors' => [
+					'{{WRAPPER}} .eae-testimonials-swiper .swiper-wrapper' => 'align-items: stretch;',
+					'{{WRAPPER}} .eae-testimonials__item' => 'height: auto;',
+				],
 				'separator' => 'before',
 			]
 		);
@@ -345,7 +412,7 @@ class Testimonials extends Widget_Base {
 		$this->start_controls_section(
 			'js_section',
 			[
-				'label' => esc_html__( 'Slider', 'elementify-addons-for-elementor' ),
+				'label' => esc_html__( 'Slider & Grid', 'elementify-addons-for-elementor' ),
 				'tab'   => Controls_Manager::TAB_CONTENT,
 			]
 		);
@@ -366,6 +433,10 @@ class Testimonials extends Widget_Base {
 				'desktop_default' => '2',
 				'tablet_default'  => '2',
 				'mobile_default'  => '1',
+				'description'     => esc_html__( 'Columns in Grid display.', 'elementify-addons-for-elementor' ),
+				'selectors'       => [
+					'{{WRAPPER}} .eae-testimonials' => '--eae-columns: {{VALUE}};',
+				],
 			]
 		);
 
@@ -380,6 +451,9 @@ class Testimonials extends Widget_Base {
 				'tablet_default'  => 10,
 				'mobile_default'  => 10,
 				'description'     => esc_html__( 'Gap between slides in pixels.', 'elementify-addons-for-elementor' ),
+				'selectors'       => [
+					'{{WRAPPER}} .eae-testimonials' => '--eae-gap: {{VALUE}}px;',
+				],
 			]
 		);
 
@@ -388,19 +462,21 @@ class Testimonials extends Widget_Base {
 			[
 				'label'       => esc_html__( 'Transition Speed', 'elementify-addons-for-elementor' ) . ' (ms)',
 				'type'        => Controls_Manager::NUMBER,
-				'default'     => 1200,
+				'default'     => 500,
 				'min'         => 100,
 				'max'         => 5000,
 				'description' => esc_html__( 'Duration of slide transition in milliseconds.', 'elementify-addons-for-elementor' ),
+				'condition'   => [ 'display_mode' => 'carousel' ],
 			]
 		);
 
 		$this->add_control(
 			'autoplay',
 			[
-				'label'   => esc_html__( 'Autoplay', 'elementify-addons-for-elementor' ),
-				'type'    => Controls_Manager::SWITCHER,
-				'default' => 'yes',
+				'label'     => esc_html__( 'Autoplay', 'elementify-addons-for-elementor' ),
+				'type'      => Controls_Manager::SWITCHER,
+				'default'   => 'yes',
+				'condition' => [ 'display_mode' => 'carousel' ],
 			]
 		);
 
@@ -413,16 +489,20 @@ class Testimonials extends Widget_Base {
 				'min'         => 1000,
 				'max'         => 10000,
 				'description' => esc_html__( 'Delay between slide transitions in milliseconds.', 'elementify-addons-for-elementor' ),
-				'condition'   => [ 'autoplay' => 'yes' ],
+				'condition'   => [
+					'autoplay'     => 'yes',
+					'display_mode' => 'carousel',
+				],
 			]
 		);
 
 		$this->add_control(
 			'loop',
 			[
-				'label'   => esc_html__( 'Infinite Loop', 'elementify-addons-for-elementor' ),
-				'type'    => Controls_Manager::SWITCHER,
-				'default' => 'yes',
+				'label'     => esc_html__( 'Infinite Loop', 'elementify-addons-for-elementor' ),
+				'type'      => Controls_Manager::SWITCHER,
+				'default'   => 'yes',
+				'condition' => [ 'display_mode' => 'carousel' ],
 			]
 		);
 
@@ -432,16 +512,20 @@ class Testimonials extends Widget_Base {
 				'label'     => esc_html__( 'Pause on Hover', 'elementify-addons-for-elementor' ),
 				'type'      => Controls_Manager::SWITCHER,
 				'default'   => 'yes',
-				'condition' => [ 'autoplay' => 'yes' ],
+				'condition' => [
+					'autoplay'     => 'yes',
+					'display_mode' => 'carousel',
+				],
 			]
 		);
 
 		$this->add_control(
 			'center_slide',
 			[
-				'label'   => esc_html__( 'Center Slides', 'elementify-addons-for-elementor' ),
-				'type'    => Controls_Manager::SWITCHER,
-				'default' => 'yes',
+				'label'     => esc_html__( 'Center Slides', 'elementify-addons-for-elementor' ),
+				'type'      => Controls_Manager::SWITCHER,
+				'default'   => 'yes',
+				'condition' => [ 'display_mode' => 'carousel' ],
 			]
 		);
 
@@ -675,6 +759,36 @@ class Testimonials extends Widget_Base {
 		);
 
 		$this->add_control(
+			'author_meta_heading',
+			[
+				'label'     => esc_html__( 'Designation & Company', 'elementify-addons-for-elementor' ),
+				'type'      => Controls_Manager::HEADING,
+				'separator' => 'before',
+			]
+		);
+
+		$this->add_control(
+			'author_meta_color',
+			[
+				'label'     => esc_html__( 'Color', 'elementify-addons-for-elementor' ),
+				'type'      => Controls_Manager::COLOR,
+				'global'    => [ 'default' => Global_Colors::COLOR_TEXT ],
+				'selectors' => [
+					'{{WRAPPER}} .eae-testimonials__author-meta' => 'color: {{VALUE}}',
+				],
+			]
+		);
+
+		$this->add_group_control(
+			Group_Control_Typography::get_type(),
+			[
+				'name'     => 'author_meta_typo',
+				'global'   => [ 'default' => Global_Typography::TYPOGRAPHY_TEXT ],
+				'selector' => '{{WRAPPER}} .eae-testimonials__author-meta',
+			]
+		);
+
+		$this->add_control(
 			'link_heading',
 			[
 				'label'     => esc_html__( 'Link', 'elementify-addons-for-elementor' ),
@@ -719,8 +833,9 @@ class Testimonials extends Widget_Base {
 		$this->start_controls_section(
 			'style_pagination_section',
 			[
-				'label' => esc_html__( 'Pagination', 'elementify-addons-for-elementor' ),
-				'tab'   => Controls_Manager::TAB_STYLE,
+				'label'     => esc_html__( 'Pagination', 'elementify-addons-for-elementor' ),
+				'tab'       => Controls_Manager::TAB_STYLE,
+				'condition' => [ 'display_mode' => 'carousel' ],
 			]
 		);
 
@@ -751,8 +866,9 @@ class Testimonials extends Widget_Base {
 		$this->start_controls_section(
 			'style_navigation_section',
 			[
-				'label' => esc_html__( 'Navigation', 'elementify-addons-for-elementor' ),
-				'tab'   => Controls_Manager::TAB_STYLE,
+				'label'     => esc_html__( 'Navigation', 'elementify-addons-for-elementor' ),
+				'tab'       => Controls_Manager::TAB_STYLE,
+				'condition' => [ 'display_mode' => 'carousel' ],
 			]
 		);
 
@@ -846,9 +962,15 @@ class Testimonials extends Widget_Base {
 	 * @return string Rating HTML.
 	 */
 	protected function render_star_rating( float $rating ): string {
+		$rating     = min( 5.0, max( 0.0, $rating ) );
 		$percentage = ( $rating / 5 ) * 100;
+		$label      = sprintf(
+			/* translators: %s: rating, such as 4.5 */
+			__( 'Rated %s out of 5', 'elementify-addons-for-elementor' ),
+			number_format_i18n( $rating, floor( $rating ) === $rating ? 0 : 1 )
+		);
 		return sprintf(
-			'<div class="eae-testimonials__star-ratings">
+			'<div class="eae-testimonials__star-ratings" role="img" aria-label="%2$s">
                 <div class="eae-testimonials__star-ratings-top" style="width: %1$s%%;">
                     <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
                 </div>
@@ -856,8 +978,21 @@ class Testimonials extends Widget_Base {
                     <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
                 </div>
             </div>',
-			esc_attr( (string) $percentage )
+			esc_attr( (string) $percentage ),
+			esc_attr( $label )
 		);
+	}
+
+	/**
+	 * A slide gap setting in px. An explicit 0 is kept; only an empty value falls back.
+	 *
+	 * @param string $key      Setting key.
+	 * @param int    $fallback Gap when the setting is empty.
+	 * @return int
+	 */
+	private function gap_setting( string $key, int $fallback ): int {
+		$value = $this->get_settings_for_display( $key );
+		return ( '' === $value || null === $value ) ? $fallback : absint( $value );
 	}
 
 	/**
@@ -876,37 +1011,56 @@ class Testimonials extends Widget_Base {
 		$headline_tag = Utils::validate_html_tag( $settings['headline_tag'] );
 		$author_tag   = Utils::validate_html_tag( $settings['author_tag'] );
 
-		// Retrieve responsive slide limit settings.
+		// Responsive slide limits and gaps. The fallbacks are the panel's defaults,
+		// so an untouched widget shows what the panel says (it used to show 3 slides
+		// and 20/10/0 px gaps while the panel said 2 and 15/10/10).
 		$limits = [
-			'desktop' => $this->get_settings_for_display( 'slide_limit' ) ? absint( $this->get_settings_for_display( 'slide_limit' ) ) : 3,
+			'desktop' => $this->get_settings_for_display( 'slide_limit' ) ? absint( $this->get_settings_for_display( 'slide_limit' ) ) : 2,
 			'tablet'  => $this->get_settings_for_display( 'slide_limit_tablet' ) ? absint( $this->get_settings_for_display( 'slide_limit_tablet' ) ) : 2,
 			'mobile'  => $this->get_settings_for_display( 'slide_limit_mobile' ) ? absint( $this->get_settings_for_display( 'slide_limit_mobile' ) ) : 1,
 		];
 		$gaps   = [
-			'desktop' => $this->get_settings_for_display( 'slide_gap' ) ? absint( $this->get_settings_for_display( 'slide_gap' ) ) : 20,
-			'tablet'  => $this->get_settings_for_display( 'slide_gap_tablet' ) ? absint( $this->get_settings_for_display( 'slide_gap_tablet' ) ) : 10,
-			'mobile'  => $this->get_settings_for_display( 'slide_gap_mobile' ) ? absint( $this->get_settings_for_display( 'slide_gap_mobile' ) ) : 0,
+			'desktop' => $this->gap_setting( 'slide_gap', 15 ),
+			'tablet'  => $this->gap_setting( 'slide_gap_tablet', 10 ),
+			'mobile'  => $this->gap_setting( 'slide_gap_mobile', 10 ),
 		];
 		$attrs  = [
 			'slidesPerView'  => $limits,
 			'spaceBetween'   => $gaps,
-			'speed'          => $settings['speed'],
-			'delay'          => $settings['delay'],
+			'speed'          => absint( $settings['speed'] ?? 500 ),
+			'delay'          => absint( $settings['delay'] ?? 5000 ),
 			'loop'           => ( ! empty( $settings['loop'] ) ) ? true : false,
 			'autoplay'       => ( ! empty( $settings['autoplay'] ) ) ? true : false,
 			'pauseOnHover'   => ( ! empty( $settings['pause_on_hover'] ) ) ? true : false,
 			'pagination'     => ( ! empty( $settings['pagination'] ) ) ? true : false,
 			'navigation'     => ( ! empty( $settings['navigation'] ) ) ? true : false,
 			'centeredSlides' => ( ! empty( $settings['center_slide'] ) ) ? true : false,
+			'i18n'           => [
+				/* translators: Swiper replaces {{index}} with the slide number and {{slidesLength}} with the slide count. */
+				'slideLabel' => __( '{{index}} of {{slidesLength}}', 'elementify-addons-for-elementor' ),
+				'prevSlide'  => __( 'Previous testimonial', 'elementify-addons-for-elementor' ),
+				'nextSlide'  => __( 'Next testimonial', 'elementify-addons-for-elementor' ),
+				/* translators: Swiper replaces {{index}} with the slide number. */
+				'bullet'     => __( 'Go to testimonial {{index}}', 'elementify-addons-for-elementor' ),
+				'carousel'   => __( 'carousel', 'elementify-addons-for-elementor' ),
+				'slide'      => __( 'testimonial', 'elementify-addons-for-elementor' ),
+			],
 		];
+
+		$is_grid = 'grid' === ( $settings['display_mode'] ?? 'carousel' );
 
 		$this->add_render_attribute(
 			'eae-wrapper',
 			[
-				'class'         => 'eae-testimonials',
+				'class'         => $is_grid ? [ 'eae-testimonials', 'eae-testimonials--grid' ] : [ 'eae-testimonials' ],
 				'data-settings' => wp_json_encode( $attrs ),
 			]
 		);
+
+		if ( $is_grid ) {
+			$settings['pagination'] = '';
+			$settings['navigation'] = '';
+		}
 		?>
 		<div <?php $this->print_render_attribute_string( 'eae-wrapper' ); ?>>
 			<?php if ( ! empty( $settings['testimonials'] ) ) : ?>
@@ -914,7 +1068,16 @@ class Testimonials extends Widget_Base {
 					<div class="swiper-wrapper">
 						<?php
 						foreach ( $settings['testimonials'] as $index => $item ) :
-							$this->add_render_attribute( "link_{$index}", [ 'class' => 'eae-testimonials__author-link' ] );
+							$this->add_render_attribute(
+								"link_{$index}",
+								[
+									'class'      => 'eae-testimonials__author-link',
+									'aria-label' => ! empty( $item['author'] )
+										/* translators: %s: author name */
+										? sprintf( __( 'Read more from %s', 'elementify-addons-for-elementor' ), $this->sanitize_text( $item['author'] ) )
+										: __( 'Read more', 'elementify-addons-for-elementor' ),
+								]
+							);
 							if ( ! empty( $item['link']['url'] ) ) {
 								$this->add_link_attributes( "link_{$index}", $item['link'] );
 							}
@@ -947,6 +1110,19 @@ class Testimonials extends Widget_Base {
 													<?php echo esc_html( $this->sanitize_text( $item['author'] ) ); ?>
 												</<?php echo esc_html( $author_tag ); ?>>
 											<?php endif; ?>
+											<?php if ( ! empty( $item['designation'] ) || ! empty( $item['company'] ) ) : ?>
+												<div class="eae-testimonials__author-meta">
+													<?php
+													// One line: whitespace between the spans would show before the comma.
+													if ( ! empty( $item['designation'] ) ) {
+														echo '<span class="eae-testimonials__designation">' . esc_html( $this->sanitize_text( $item['designation'] ) ) . '</span>';
+													}
+													if ( ! empty( $item['company'] ) ) {
+														echo '<span class="eae-testimonials__company">' . esc_html( $this->sanitize_text( $item['company'] ) ) . '</span>';
+													}
+													?>
+												</div>
+											<?php endif; ?>
 											<?php if ( ! empty( $item['rating'] ) ) : ?>
 												<span class="eae-testimonials__author-review">
 													<?php echo wp_kses_post( $this->render_star_rating( floatval( $item['rating'] ) ) ); ?>
@@ -958,7 +1134,7 @@ class Testimonials extends Widget_Base {
 										<a <?php $this->print_render_attribute_string( "link_{$index}" ); ?>>
 											<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
 												stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-												class="feather feather-arrow-right">
+												class="feather feather-arrow-right" aria-hidden="true" focusable="false">
 												<line x1="5" y1="12" x2="19" y2="12"></line>
 												<polyline points="12 5 19 12 12 19"></polyline>
 											</svg>
@@ -973,8 +1149,8 @@ class Testimonials extends Widget_Base {
 					<?php endif; ?>
 					<?php if ( ! empty( $settings['navigation'] ) ) : ?>
 						<div class="eae-testimonials__navigation">
-							<div class="swiper-button-prev"></div>
-							<div class="swiper-button-next"></div>
+							<button type="button" class="swiper-button-prev" aria-label="<?php esc_attr_e( 'Previous testimonial', 'elementify-addons-for-elementor' ); ?>"></button>
+							<button type="button" class="swiper-button-next" aria-label="<?php esc_attr_e( 'Next testimonial', 'elementify-addons-for-elementor' ); ?>"></button>
 						</div>
 					<?php endif; ?>
 				</div>

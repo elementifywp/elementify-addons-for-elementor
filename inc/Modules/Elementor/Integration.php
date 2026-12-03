@@ -42,6 +42,7 @@ class Integration implements Registrable {
 		add_action( 'elementor/element/column/section_advanced/after_section_end', [ $this, 'add_controls_section' ], 1 );
 		add_action( 'elementor/element/section/section_advanced/after_section_end', [ $this, 'add_controls_section' ], 1 );
 		add_action( 'elementor/element/common/_section_style/after_section_end', [ $this, 'add_controls_section' ], 1 );
+		add_action( 'elementor/element/container/section_layout/after_section_end', [ $this, 'add_controls_section' ], 1 );
 
 		// Add render attributes before rendering.
 		add_action( 'elementor/frontend/before_render', [ $this, 'before_render' ], 1 );

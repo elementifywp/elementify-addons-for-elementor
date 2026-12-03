@@ -87,7 +87,7 @@ class Portfolio extends Widget_Base {
 	 * @return array<mixed> CSS style handles.
 	 */
 	public function get_style_depends(): array {
-		return [ 'elementify-addons-for-elementor-widget' ];
+		return [ 'elementify-addons-for-elementor-widget-portfolio' ];
 	}
 
 	/**
@@ -98,7 +98,8 @@ class Portfolio extends Widget_Base {
 	 * @return array<mixed> JS script handles.
 	 */
 	public function get_script_depends(): array {
-		return [ 'isotope', 'packery', 'elementify-addons-for-elementor-widget' ];
+		// Packery is still registered for code that depends on it; this widget never used its layout mode.
+		return [ 'isotope', 'elementify-addons-for-elementor-widget-portfolio' ];
 	}
 
 	/**
@@ -635,6 +636,17 @@ class Portfolio extends Widget_Base {
 			]
 		);
 		$this->add_control(
+			'default_filter',
+			[
+				'label'       => esc_html__( 'Open With Category', 'elementify-addons-for-elementor' ),
+				'type'        => Controls_Manager::TEXT,
+				'placeholder' => esc_html__( 'Category name', 'elementify-addons-for-elementor' ),
+				'description' => esc_html__( 'Show one category when the page loads. Leave empty to show all.', 'elementify-addons-for-elementor' ),
+				'separator'   => 'before',
+				'condition'   => [ 'enable_filter' => 'yes' ],
+			]
+		);
+		$this->add_control(
 			'enable_filter_icon',
 			[
 				'label'     => esc_html__( 'Enable Icon', 'elementify-addons-for-elementor' ),
@@ -863,6 +875,96 @@ class Portfolio extends Widget_Base {
 				],
 				'default'   => 'h3',
 				'separator' => 'before',
+			]
+		);
+
+		$this->add_group_control(
+			Group_Control_Image_Size::get_type(),
+			[
+				'name'      => 'image',
+				'default'   => 'full',
+				'separator' => 'before',
+			]
+		);
+
+		$this->add_control(
+			'image_ratio',
+			[
+				'label'                => esc_html__( 'Image Ratio', 'elementify-addons-for-elementor' ),
+				'type'                 => Controls_Manager::SELECT,
+				'options'              => [
+					''     => esc_html__( 'Original', 'elementify-addons-for-elementor' ),
+					'1-1'  => '1:1',
+					'4-3'  => '4:3',
+					'3-2'  => '3:2',
+					'16-9' => '16:9',
+				],
+				'default'              => '',
+				'selectors_dictionary' => [
+					'1-1'  => '1 / 1',
+					'4-3'  => '4 / 3',
+					'3-2'  => '3 / 2',
+					'16-9' => '16 / 9',
+				],
+				'selectors'            => [
+					'{{WRAPPER}} .eae-portfolio__figure img' => 'aspect-ratio: {{VALUE}}; height: auto; object-fit: cover;',
+				],
+			]
+		);
+
+		$this->add_control(
+			'image_hover_effect',
+			[
+				'label'        => esc_html__( 'Image Hover Effect', 'elementify-addons-for-elementor' ),
+				'type'         => Controls_Manager::SELECT,
+				'options'      => [
+					''          => esc_html__( 'None', 'elementify-addons-for-elementor' ),
+					'zoom'      => esc_html__( 'Zoom', 'elementify-addons-for-elementor' ),
+					'grayscale' => esc_html__( 'Grayscale to Color', 'elementify-addons-for-elementor' ),
+				],
+				'default'      => '',
+				'prefix_class' => 'eae-portfolio-hover-',
+			]
+		);
+
+		$this->add_control(
+			'lightbox',
+			[
+				'label'       => esc_html__( 'Open Image in Lightbox', 'elementify-addons-for-elementor' ),
+				'type'        => Controls_Manager::SWITCHER,
+				'description' => esc_html__( 'Uses Elementor\'s lightbox. Visible items form one slideshow.', 'elementify-addons-for-elementor' ),
+				'separator'   => 'before',
+			]
+		);
+
+		$this->end_controls_section();
+
+		$this->start_controls_section(
+			'load_more_section',
+			[
+				'label' => esc_html__( 'Load More', 'elementify-addons-for-elementor' ),
+				'tab'   => Controls_Manager::TAB_CONTENT,
+			]
+		);
+
+		$this->add_control(
+			'items_per_page',
+			[
+				'label'       => esc_html__( 'Items Shown First', 'elementify-addons-for-elementor' ),
+				'type'        => Controls_Manager::NUMBER,
+				'min'         => 1,
+				'step'        => 1,
+				'description' => esc_html__( 'Show this many items, then a button for the next batch. Leave empty to show all.', 'elementify-addons-for-elementor' ),
+			]
+		);
+
+		$this->add_control(
+			'load_more_text',
+			[
+				'label'     => esc_html__( 'Button Text', 'elementify-addons-for-elementor' ),
+				'type'      => Controls_Manager::TEXT,
+				'default'   => esc_html__( 'Load More', 'elementify-addons-for-elementor' ),
+				'condition' => [ 'items_per_page!' => '' ],
 			]
 		);
 
@@ -2071,6 +2173,111 @@ class Portfolio extends Widget_Base {
 					'unit'     => 'px',
 					'isLinked' => true,
 				],
+				// Was never connected to the page CSS; the default matches the stylesheet's 20px.
+				'selectors'  => [
+					'{{WRAPPER}} .eae-portfolio .eae-portfolio__content .eae-portfolio__item .eae-portfolio__body' => 'padding: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+				],
+			]
+		);
+
+		$this->add_control(
+			'overlay_heading',
+			[
+				'label'     => esc_html__( 'Image Overlay', 'elementify-addons-for-elementor' ),
+				'type'      => Controls_Manager::HEADING,
+				'separator' => 'before',
+			]
+		);
+
+		$this->add_group_control(
+			Group_Control_Background::get_type(),
+			[
+				'name'     => 'overlay_background',
+				'types'    => [ 'classic', 'gradient' ],
+				'selector' => '{{WRAPPER}} .eae-portfolio__overlay',
+			]
+		);
+
+		$this->add_control(
+			'overlay_opacity',
+			[
+				'label'     => esc_html__( 'Opacity on Hover', 'elementify-addons-for-elementor' ),
+				'type'      => Controls_Manager::SLIDER,
+				'range'     => [
+					'px' => [
+						'min'  => 0,
+						'max'  => 1,
+						'step' => 0.05,
+					],
+				],
+				'selectors' => [
+					'{{WRAPPER}} .eae-portfolio__item:hover .eae-portfolio__overlay, {{WRAPPER}} .eae-portfolio__item:focus-within .eae-portfolio__overlay' => 'opacity: {{SIZE}};',
+				],
+			]
+		);
+
+		$this->end_controls_section();
+
+		$this->start_controls_section(
+			'style_load_more_section',
+			[
+				'label'     => esc_html__( 'Load More', 'elementify-addons-for-elementor' ),
+				'tab'       => Controls_Manager::TAB_STYLE,
+				'condition' => [ 'items_per_page!' => '' ],
+			]
+		);
+
+		$this->add_group_control(
+			Group_Control_Typography::get_type(),
+			[
+				'name'     => 'load_more_typo',
+				'selector' => '{{WRAPPER}} .eae-portfolio__load-more',
+			]
+		);
+
+		$this->add_control(
+			'load_more_color',
+			[
+				'label'     => esc_html__( 'Text Color', 'elementify-addons-for-elementor' ),
+				'type'      => Controls_Manager::COLOR,
+				'selectors' => [
+					'{{WRAPPER}} .eae-portfolio__load-more' => 'color: {{VALUE}}',
+				],
+			]
+		);
+
+		$this->add_control(
+			'load_more_bg',
+			[
+				'label'     => esc_html__( 'Background Color', 'elementify-addons-for-elementor' ),
+				'type'      => Controls_Manager::COLOR,
+				'selectors' => [
+					'{{WRAPPER}} .eae-portfolio__load-more' => 'background-color: {{VALUE}}',
+				],
+			]
+		);
+
+		$this->add_responsive_control(
+			'load_more_radius',
+			[
+				'label'      => esc_html__( 'Border Radius', 'elementify-addons-for-elementor' ),
+				'type'       => Controls_Manager::DIMENSIONS,
+				'size_units' => [ 'px', '%', 'em', 'rem' ],
+				'selectors'  => [
+					'{{WRAPPER}} .eae-portfolio__load-more' => 'border-radius: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+				],
+			]
+		);
+
+		$this->add_responsive_control(
+			'load_more_padding',
+			[
+				'label'      => esc_html__( 'Padding', 'elementify-addons-for-elementor' ),
+				'type'       => Controls_Manager::DIMENSIONS,
+				'size_units' => [ 'px', '%', 'em', 'rem' ],
+				'selectors'  => [
+					'{{WRAPPER}} .eae-portfolio__load-more' => 'padding: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+				],
 			]
 		);
 
@@ -2103,14 +2310,35 @@ class Portfolio extends Widget_Base {
 			return '';
 		}
 
-		$settings   = [];
-		$image_src  = esc_url( $image['url'] );
-		$image_id   = attachment_url_to_postid( $image_src );
-		$image_data = ElementifyUtils::get_image_data( $image_id, $image_src, $size );
+		$settings = $this->get_settings_for_display();
+		$image_id = ! empty( $image['id'] ) ? absint( $image['id'] ) : attachment_url_to_postid( esc_url_raw( $image['url'] ) );
 
-		$settings['image_data'] = $image_data;
+		return Group_Control_Image_Size::get_attachment_image_html(
+			[
+				'image'                  => [
+					'id'  => $image_id,
+					'url' => $image['url'],
+				],
+				'image_size'             => ! empty( $settings['image_size'] ) ? $settings['image_size'] : $size,
+				'image_custom_dimension' => $settings['image_custom_dimension'] ?? [],
+			],
+			'image'
+		);
+	}
 
-		return Group_Control_Image_Size::get_attachment_image_html( $settings, $size, 'image_data' );
+	/**
+	 * Slug of the category the widget opens with, or '*' for all.
+	 *
+	 * @param array<mixed> $settings      Widget settings.
+	 * @param array<mixed> $category_list Categories from generate_category_data().
+	 * @return string
+	 */
+	protected function get_default_filter( array $settings, array $category_list ): string {
+		$slug = sanitize_title( (string) ( $settings['default_filter'] ?? '' ) );
+		if ( empty( $settings['enable_filter'] ) || '' === $slug || ! isset( $category_list[ $slug ] ) ) {
+			return '*';
+		}
+		return $slug;
 	}
 
 	/**
@@ -2141,11 +2369,15 @@ class Portfolio extends Widget_Base {
 
 		$all_label = isset( $settings['all_filter_text'] ) ? $settings['all_filter_text'] : esc_html__( 'All Projects', 'elementify-addons-for-elementor' );
 
+		$active = $this->get_default_filter( $settings, $category_list );
+
 		if ( $settings['enable_all_filter'] ) {
 			$html .= sprintf(
-				'<button class="eae-portfolio-filter__button is--active" data-filter="*"><span class="eae-portfolio-filter__button-inner">%s %s</span></button>',
+				'<button type="button" class="eae-portfolio-filter__button%1$s" data-filter="*" aria-pressed="%2$s"><span class="eae-portfolio-filter__button-inner">%3$s %4$s</span></button>',
+				'*' === $active ? ' is--active' : '',
+				'*' === $active ? 'true' : 'false',
 				$separator_html,
-				$all_label
+				esc_html( $all_label )
 			);
 		}
 
@@ -2174,17 +2406,21 @@ class Portfolio extends Widget_Base {
 			}
 
 			$html .= sprintf(
-				'<button class="eae-portfolio-filter__button" data-filter=".eae-%s"><span class="eae-portfolio-filter__button-inner">%s %s</span></button>',
-				$slug,
+				'<button type="button" class="eae-portfolio-filter__button%1$s" data-filter=".eae-%2$s" aria-pressed="%3$s"><span class="eae-portfolio-filter__button-inner">%4$s %5$s</span></button>',
+				$slug === $active ? ' is--active' : '',
+				esc_attr( $slug ),
+				$slug === $active ? 'true' : 'false',
 				$separator_html,
-				$category['name']
+				esc_html( $category['name'] )
 			);
 		}
 
 		$this->add_render_attribute(
 			'eae-portfolio-filter-wrapper',
 			[
-				'class' => [ 'eae-portfolio-filter' ],
+				'class'      => [ 'eae-portfolio-filter' ],
+				'role'       => 'group',
+				'aria-label' => esc_html__( 'Filter projects', 'elementify-addons-for-elementor' ),
 			]
 		);
 
@@ -2236,7 +2472,13 @@ class Portfolio extends Widget_Base {
 			return;
 		}
 		$title_tag = Utils::validate_html_tag( $settings['title_tag'] );
-		$classes   = ( 'grid' === $settings['layout'] ) ? 'eae-portfolio__grid eae-d-grid' : 'eae-portfolio__grid eae-columns';
+
+		// Which items show first: those in the opening category, up to the first batch.
+		$active   = $this->get_default_filter( $settings, $this->generate_category_data( $settings['items'] ) );
+		$per_page = absint( $settings['items_per_page'] ?? 0 );
+		$shown    = 0;
+		$matching = 0;
+		$classes  = ( 'grid' === $settings['layout'] ) ? 'eae-portfolio__grid eae-d-grid' : 'eae-portfolio__grid eae-columns';
 		$this->add_render_attribute(
 			'eae-portfolio-card-wrapper',
 			[
@@ -2245,6 +2487,7 @@ class Portfolio extends Widget_Base {
 				'data-columns'    => isset( $settings['cols_per_row_mobile'] ) ? esc_attr( $settings['cols_per_row_mobile'] ) : '1',
 				'data-columns-md' => isset( $settings['cols_per_row_tablet'] ) ? esc_attr( $settings['cols_per_row_tablet'] ) : '2',
 				'data-columns-lg' => isset( $settings['cols_per_row'] ) ? esc_attr( $settings['cols_per_row'] ) : '3',
+				'id'              => 'eae-portfolio-grid-' . $this->get_id(),
 			]
 		);
 		?>
@@ -2270,6 +2513,14 @@ class Portfolio extends Widget_Base {
 						$this->add_render_attribute( $item_key, 'class', $this->get_item_slug( $item ) );
 					}
 
+					$in_filter = '*' === $active || in_array( 'eae-' . $active, $this->get_item_slug( $item ), true );
+					$visible   = $in_filter && ( ! $per_page || $shown < $per_page );
+					$matching += $in_filter ? 1 : 0;
+					$shown    += $visible ? 1 : 0;
+					if ( ! $visible ) {
+						$this->add_render_attribute( $item_key, 'class', 'eae-is-hidden' );
+					}
+
 					?>
 					<div <?php $this->print_render_attribute_string( $item_key ); ?>>
 						<div class="eae-portfolio__item-inner">
@@ -2280,6 +2531,7 @@ class Portfolio extends Widget_Base {
 									</figure>
 								<?php endif; ?>
 								<div class="eae-portfolio__overlay">
+									<?php $this->render_lightbox_link( $item, $index, $visible ); ?>
 									<div class="eae-portfolio__overlay-content">
 										<?php $this->render_logos( $item ); ?>
 
@@ -2320,7 +2572,54 @@ class Portfolio extends Widget_Base {
 					</div>
 				<?php endforeach; ?>
 			</div>
+			<?php if ( $per_page ) : ?>
+				<div class="eae-portfolio__load-more-wrap">
+					<button type="button" class="eae-portfolio__load-more" aria-controls="<?php echo esc_attr( 'eae-portfolio-grid-' . $this->get_id() ); ?>"<?php echo $matching > $shown ? '' : ' hidden'; ?>>
+						<?php echo esc_html( $settings['load_more_text'] ?? __( 'Load More', 'elementify-addons-for-elementor' ) ); ?>
+					</button>
+				</div>
+			<?php endif; ?>
+			<div class="elementor-screen-only eae-portfolio__status" aria-live="polite"></div>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Link that opens the item's image in Elementor's lightbox. It sits under
+	 * the overlay buttons, covering the image. Hidden items leave the slideshow.
+	 *
+	 * @param array<mixed> $item    Portfolio item.
+	 * @param int          $index   Item index.
+	 * @param bool         $visible Whether the item shows when the page loads.
+	 * @return void
+	 */
+	protected function render_lightbox_link( array $item, int $index, bool $visible ): void {
+		$settings = $this->get_settings_for_display();
+		if ( empty( $settings['lightbox'] ) || empty( $item['item_primary_img']['url'] ) ) {
+			return;
+		}
+
+		$image_id = ! empty( $item['item_primary_img']['id'] ) ? absint( $item['item_primary_img']['id'] ) : 0;
+		$full_url = $image_id ? wp_get_attachment_image_url( $image_id, 'full' ) : '';
+		$title    = $this->sanitize_text( $item['item_title'] ?? '' );
+		$key      = 'lightbox_' . $index;
+
+		$this->add_render_attribute(
+			$key,
+			[
+				'class'                             => 'eae-portfolio__lightbox',
+				'href'                              => esc_url( $full_url ? $full_url : $item['item_primary_img']['url'] ),
+				'data-elementor-open-lightbox'      => 'yes',
+				'data-elementor-lightbox-slideshow' => $visible ? $this->get_id() : $this->get_id() . '-hidden',
+				'data-elementor-lightbox-title'     => $title,
+				'aria-label'                        => '' !== $title
+					/* translators: %s: project title */
+					? sprintf( __( 'View image: %s', 'elementify-addons-for-elementor' ), $title )
+					: __( 'View image', 'elementify-addons-for-elementor' ),
+			]
+		);
+		?>
+		<a <?php $this->print_render_attribute_string( $key ); ?>></a>
 		<?php
 	}
 
@@ -2364,6 +2663,8 @@ class Portfolio extends Widget_Base {
 		foreach ( $item_data['item_logos'] as $key => $item ) {
 			if ( ! empty( $item['logo_icon']['value'] ) ) {
 				$this->add_render_attribute( 'logo_' . $key, 'class', 'eae-portfolio__logo' );
+				$host = wp_parse_url( (string) ( $item['logo_url']['url'] ?? '' ), PHP_URL_HOST );
+				$this->add_render_attribute( 'logo_' . $key, 'aria-label', is_string( $host ) && '' !== $host ? preg_replace( '/^www\./', '', $host ) : __( 'Link', 'elementify-addons-for-elementor' ) );
 				$this->add_link_attributes( 'logo_' . $key, map_deep( wp_unslash( $item['logo_url'] ), 'sanitize_text_field' ) );
 				?>
 				<a <?php $this->print_render_attribute_string( 'logo_' . $key ); ?>>
@@ -2482,6 +2783,9 @@ class Portfolio extends Widget_Base {
 				'data-gutter-mobile'  => $cols_gap_mobile,
 				'data-gutter-tablet'  => $cols_gap_tablet,
 				'data-gutter-desktop' => $cols_gap,
+				'data-per-page'       => absint( $settings['items_per_page'] ?? 0 ),
+				/* translators: Replaced by the script: {shown} items shown, {total} items in the current category. */
+				'data-status'         => __( 'Showing {shown} of {total} projects', 'elementify-addons-for-elementor' ),
 			]
 		);
 

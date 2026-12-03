@@ -71,7 +71,7 @@ class Tabs extends Widget_Base {
 	 * @return string[] Style handles.
 	 */
 	public function get_style_depends() {
-		return [ 'elementify-addons-for-elementor-widget' ];
+		return [ 'elementify-addons-for-elementor-widget-tabs' ];
 	}
 
 	/**
@@ -80,7 +80,7 @@ class Tabs extends Widget_Base {
 	 * @return string[] Script handles.
 	 */
 	public function get_script_depends() {
-		return [ 'elementify-addons-for-elementor-widget' ];
+		return [ 'elementify-addons-for-elementor-widget-tabs' ];
 	}
 
 	/**
@@ -113,7 +113,7 @@ class Tabs extends Widget_Base {
 		$this->start_controls_section(
 			'content_section',
 			[
-				'label' => esc_html__( 'Content', 'elementify-addons-for-elementor' ),
+				'label' => esc_html__( 'Items', 'elementify-addons-for-elementor' ),
 				'tab'   => Controls_Manager::TAB_CONTENT,
 			]
 		);
@@ -129,6 +129,17 @@ class Tabs extends Widget_Base {
 				'label_block' => true,
 				'default'     => esc_html__( 'Tab Title', 'elementify-addons-for-elementor' ),
 				'separator'   => 'before',
+			]
+		);
+
+		$repeater->add_control(
+			'tab_anchor',
+			[
+				'label'       => esc_html__( 'Anchor', 'elementify-addons-for-elementor' ),
+				'type'        => Controls_Manager::TEXT,
+				'placeholder' => 'pricing',
+				'description' => esc_html__( 'A link ending in #anchor opens this tab. Letters, numbers and hyphens only.', 'elementify-addons-for-elementor' ),
+				'label_block' => true,
 			]
 		);
 
@@ -254,7 +265,7 @@ class Tabs extends Widget_Base {
 		$this->start_controls_section(
 			'title_section',
 			[
-				'label' => esc_html__( 'Tabs', 'elementify-addons-for-elementor' ),
+				'label' => esc_html__( 'Layout', 'elementify-addons-for-elementor' ),
 				'tab'   => Controls_Manager::TAB_CONTENT,
 			]
 		);
@@ -422,6 +433,44 @@ class Tabs extends Widget_Base {
 				'label_on'  => esc_html__( 'Show', 'elementify-addons-for-elementor' ),
 				'label_off' => esc_html__( 'Hide', 'elementify-addons-for-elementor' ),
 				'separator' => 'before',
+			]
+		);
+
+		$this->end_controls_section();
+
+		$this->start_controls_section(
+			'behaviour_section',
+			[
+				'label' => esc_html__( 'Behaviour', 'elementify-addons-for-elementor' ),
+				'tab'   => Controls_Manager::TAB_CONTENT,
+			]
+		);
+
+		$this->add_control(
+			'default_active_tab',
+			[
+				'label'       => esc_html__( 'Open Tab', 'elementify-addons-for-elementor' ),
+				'type'        => Controls_Manager::NUMBER,
+				'min'         => 1,
+				'step'        => 1,
+				'default'     => 1,
+				'description' => esc_html__( 'Which tab is open when the page loads (1 is the first).', 'elementify-addons-for-elementor' ),
+			]
+		);
+
+		$this->add_control(
+			'responsive_accordion',
+			[
+				'label'       => esc_html__( 'Accordion On', 'elementify-addons-for-elementor' ),
+				'type'        => Controls_Manager::SELECT,
+				'options'     => [
+					'none'   => esc_html__( 'None', 'elementify-addons-for-elementor' ),
+					'tablet' => esc_html__( 'Tablet and mobile', 'elementify-addons-for-elementor' ),
+					'mobile' => esc_html__( 'Mobile', 'elementify-addons-for-elementor' ),
+				],
+				'default'     => 'none',
+				'description' => esc_html__( 'Stack each title above its content on smaller screens.', 'elementify-addons-for-elementor' ),
+				'separator'   => 'before',
 			]
 		);
 
@@ -650,6 +699,25 @@ class Tabs extends Widget_Base {
 					'{{WRAPPER}} .eae-tab__list .eae-tab__item' => 'padding: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
 				],
 				'separator'  => 'before',
+			]
+		);
+
+		$this->add_control(
+			'tab_transition_duration',
+			[
+				'label'     => esc_html__( 'Transition Duration (ms)', 'elementify-addons-for-elementor' ),
+				'type'      => Controls_Manager::SLIDER,
+				'range'     => [
+					'px' => [
+						'min'  => 0,
+						'max'  => 1000,
+						'step' => 50,
+					],
+				],
+				'selectors' => [
+					'{{WRAPPER}} .eae-tab__list .eae-tab__item, {{WRAPPER}} .eae-tab__item-icon svg' => 'transition-duration: {{SIZE}}ms;',
+				],
+				'separator' => 'before',
 			]
 		);
 
@@ -1058,7 +1126,7 @@ class Tabs extends Widget_Base {
 					'background' => [ 'default' => 'classic' ],
 					'color'      => [ 'default' => '#fff' ],
 				],
-				'selector'       => '{{WRAPPER}} .eae-tab__content',
+				'selector'       => '{{WRAPPER}} .eae-tab__content, {{WRAPPER}} .eae-tabs.is-accordion .eae-tab__content-item',
 				'separator'      => 'before',
 			]
 		);
@@ -1067,7 +1135,7 @@ class Tabs extends Widget_Base {
 			Group_Control_Border::get_type(),
 			[
 				'name'      => 'tab_content_border',
-				'selector'  => '{{WRAPPER}} .eae-tab__content',
+				'selector'  => '{{WRAPPER}} .eae-tab__content, {{WRAPPER}} .eae-tabs.is-accordion .eae-tab__content-item',
 				'separator' => 'before',
 			]
 		);
@@ -1087,7 +1155,7 @@ class Tabs extends Widget_Base {
 					'isLinked' => false,
 				],
 				'selectors'  => [
-					'{{WRAPPER}} .eae-tab__content' => 'border-radius: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+					'{{WRAPPER}} .eae-tab__content, {{WRAPPER}} .eae-tabs.is-accordion .eae-tab__content-item' => 'border-radius: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
 				],
 				'separator'  => 'before',
 			]
@@ -1108,7 +1176,7 @@ class Tabs extends Widget_Base {
 					'isLinked' => true,
 				],
 				'selectors'  => [
-					'{{WRAPPER}} .eae-tab__content' => 'padding: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+					'{{WRAPPER}} .eae-tab__content, {{WRAPPER}} .eae-tabs.is-accordion .eae-tab__content-item' => 'padding: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
 				],
 				'separator'  => 'before',
 			]
@@ -1119,9 +1187,19 @@ class Tabs extends Widget_Base {
 
 	/**
 	 * Render widget output.
+	 *
+	 * Markup follows the WAI-ARIA tabs pattern: the open tab is marked on the
+	 * server, so the page reads correctly before (and without) the script.
 	 */
 	protected function render(): void {
 		$settings = $this->get_settings_for_display();
+
+		if ( empty( $settings['tabs'] ) ) {
+			return;
+		}
+
+		$count  = count( $settings['tabs'] );
+		$active = min( max( 1, absint( $settings['default_active_tab'] ?? 1 ) ), $count ) - 1;
 
 		$this->add_render_attribute(
 			'eae-wrapper',
@@ -1131,31 +1209,37 @@ class Tabs extends Widget_Base {
 			]
 		);
 
-		if ( empty( $settings['tabs'] ) ) {
-			return;
+		if ( in_array( $settings['responsive_accordion'] ?? 'none', [ 'tablet', 'mobile' ], true ) ) {
+			$this->add_render_attribute( 'eae-wrapper', 'data-accordion', $settings['responsive_accordion'] );
 		}
 		?>
 		<div <?php $this->print_render_attribute_string( 'eae-wrapper' ); ?>>
 			<div class="eae-tab">
-				<div class="eae-tab__list" role="tablist">
+				<div class="eae-tab__list" role="tablist" aria-orientation="<?php echo 'vertical' === $settings['layout'] ? 'vertical' : 'horizontal'; ?>">
 					<?php
 					foreach ( $settings['tabs'] as $index => $item ) :
-						$tab_count     = $index + 1;
+						$is_active     = $index === $active;
 						$tab_title_key = $this->get_repeater_setting_key( 'tab_title', 'tabs', $index );
 
 						$this->add_render_attribute(
 							$tab_title_key,
 							[
-								'id'            => 'eae-tab__title-' . esc_attr( $item['_id'] ),
-								'class'         => [ 'eae-tab__item' ],
-								'aria-selected' => 1 === $tab_count ? 'true' : 'false',
-								'data-tab'      => $tab_count,
+								'id'            => 'eae-tab__title-' . $item['_id'],
+								'class'         => $is_active ? [ 'eae-tab__item', 'is--active' ] : [ 'eae-tab__item' ],
 								'role'          => 'tab',
-								'tabindex'      => 1 === $tab_count ? '0' : '-1',
-								'aria-controls' => '_tab-content-' . esc_attr( $item['_id'] ),
-								'aria-expanded' => 'false',
+								'aria-selected' => $is_active ? 'true' : 'false',
+								'aria-controls' => 'eae-tab__content-item-' . $item['_id'],
+								'tabindex'      => $is_active ? '0' : '-1',
+								'data-tab'      => $index + 1,
+								// Accordion order (title before its panel); set here so it never animates.
+								'style'         => 'order: ' . ( $index * 2 ) . ';',
 							]
 						);
+
+						$anchor = sanitize_title( (string) ( $item['tab_anchor'] ?? '' ) );
+						if ( '' !== $anchor ) {
+							$this->add_render_attribute( $tab_title_key, 'data-anchor', $anchor );
+						}
 						?>
 						<div <?php $this->print_render_attribute_string( $tab_title_key ); ?>>
 							<?php
@@ -1190,34 +1274,83 @@ class Tabs extends Widget_Base {
 				<div class="eae-tab__content">
 					<?php
 					foreach ( $settings['tabs'] as $index => $item ) :
-						$tab_count       = $index + 1;
-						$hidden          = 1 === $tab_count ? 'false' : 'hidden';
-						$tab_content_key = $this->get_render_attribute_string( 'tab_content_' . $index );
+						$is_active   = $index === $active;
+						$content_key = 'tab_content_' . $index;
 
 						$this->add_render_attribute(
-							'tab_content_' . $index,
+							$content_key,
 							[
-								'id'              => 'eae-tab__content-item-' . esc_attr( $item['_id'] ),
-								'class'           => [ 'eae-tab__content-item' ],
-								'data-tab'        => $tab_count,
+								'id'              => 'eae-tab__content-item-' . $item['_id'],
+								'class'           => $is_active ? [ 'eae-tab__content-item', 'is--active' ] : [ 'eae-tab__content-item' ],
 								'role'            => 'tabpanel',
-								'aria-labelledby' => 'eae-tab__title-' . esc_attr( $item['_id'] ),
+								'aria-labelledby' => 'eae-tab__title-' . $item['_id'],
 								'tabindex'        => '0',
-								'hidden'          => $hidden,
+								'data-tab'        => $index + 1,
+								'style'           => 'order: ' . ( $index * 2 + 1 ) . ';',
 							]
 						);
+
+						if ( ! $is_active ) {
+							$this->add_render_attribute( $content_key, 'hidden', 'hidden' );
+						}
 						?>
-						<div <?php echo wp_kses_post( $this->get_render_attribute_string( 'tab_content_' . $index ) ); ?>>
-							<?php if ( 'template' === $item['content_type'] ) : ?>
-								<?php echo wp_kses_post( Plugin::instance()->frontend->get_builder_content_for_display( $item['template_id'] ) ); ?>
-							<?php else : ?>
-								<?php echo wp_kses_post( $item['tab_content'] ); ?>
-							<?php endif; ?>
+						<div <?php $this->print_render_attribute_string( $content_key ); ?>>
+							<?php
+							if ( 'template' === ( $item['content_type'] ?? 'editor' ) ) {
+								echo $this->get_template_content( $item['template_id'] ?? 0 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Elementor-rendered template; Elementor escapes each element as it renders it, as in its own Template widget.
+							} else {
+								echo wp_kses_post( $item['tab_content'] ?? '' );
+							}
+							?>
 						</div>
 					<?php endforeach; ?>
 				</div>
 			</div>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Templates being rendered by Tabs widgets in this request, innermost last.
+	 *
+	 * @var int[]
+	 */
+	private static array $rendering_templates = [];
+
+	/**
+	 * Elementor output of a saved template, or '' when it cannot be shown here:
+	 * not a template, not viewable by the visitor, or the page the tabs sit on
+	 * (which would render itself without end).
+	 *
+	 * @param mixed $template_id Saved template ID.
+	 * @return string
+	 */
+	protected function get_template_content( $template_id ): string {
+		$template_id = absint( $template_id );
+		$post        = $template_id ? get_post( $template_id ) : null;
+
+		if ( ! $post || 'elementor_library' !== $post->post_type ) {
+			return '';
+		}
+
+		if ( 'publish' !== $post->post_status && ! current_user_can( 'read_post', $template_id ) ) {
+			return '';
+		}
+
+		$document = Plugin::instance()->documents->get_current();
+		if ( get_the_ID() === $template_id || ( $document && (int) $document->get_main_id() === $template_id ) ) {
+			return '';
+		}
+
+		// A template whose own Tabs show it again would render without end.
+		if ( in_array( $template_id, self::$rendering_templates, true ) ) {
+			return '';
+		}
+
+		self::$rendering_templates[] = $template_id;
+		$content                     = (string) Plugin::instance()->frontend->get_builder_content_for_display( $template_id );
+		array_pop( self::$rendering_templates );
+
+		return $content;
 	}
 }

@@ -80,7 +80,7 @@ class AnimatedText extends Widget_Base {
 	 * @return array<mixed> CSS style handles.
 	 */
 	public function get_style_depends(): array {
-		return [ 'elementify-addons-for-elementor-widget' ];
+		return [ 'elementify-addons-for-elementor-widget-animated-text' ];
 	}
 
 	/**
@@ -91,7 +91,7 @@ class AnimatedText extends Widget_Base {
 	 * @return array<mixed> JS script handles.
 	 */
 	public function get_script_depends(): array {
-		return [ 'typed', 'elementify-addons-for-elementor-widget' ];
+		return [ 'typed', 'elementify-addons-for-elementor-widget-animated-text' ];
 	}
 
 	/**
@@ -277,6 +277,62 @@ class AnimatedText extends Widget_Base {
 		);
 
 		$this->add_control(
+			'animation_type',
+			[
+				'label'   => esc_html__( 'Animation', 'elementify-addons-for-elementor' ),
+				'type'    => Controls_Manager::SELECT,
+				'options' => [
+					'typing' => esc_html__( 'Typing', 'elementify-addons-for-elementor' ),
+					'slide'  => esc_html__( 'Slide', 'elementify-addons-for-elementor' ),
+					'fade'   => esc_html__( 'Fade', 'elementify-addons-for-elementor' ),
+					'zoom'   => esc_html__( 'Zoom', 'elementify-addons-for-elementor' ),
+					'flip'   => esc_html__( 'Flip', 'elementify-addons-for-elementor' ),
+					'clip'   => esc_html__( 'Clip', 'elementify-addons-for-elementor' ),
+				],
+				'default' => 'typing',
+			]
+		);
+
+		$this->add_control(
+			'rotation_duration',
+			[
+				'label'       => esc_html__( 'Time per Phrase (ms)', 'elementify-addons-for-elementor' ),
+				'type'        => Controls_Manager::NUMBER,
+				'default'     => 2500,
+				'min'         => 500,
+				'max'         => 20000,
+				'step'        => 100,
+				'condition'   => [ 'animation_type!' => 'typing' ],
+				'description' => esc_html__( 'How long each phrase stays before the next one comes in.', 'elementify-addons-for-elementor' ),
+			]
+		);
+
+		$this->add_control(
+			'transition_speed',
+			[
+				'label'     => esc_html__( 'Transition Speed (ms)', 'elementify-addons-for-elementor' ),
+				'type'      => Controls_Manager::NUMBER,
+				'default'   => 500,
+				'min'       => 100,
+				'max'       => 3000,
+				'step'      => 50,
+				'condition' => [ 'animation_type!' => 'typing' ],
+				'selectors' => [
+					'{{WRAPPER}} .eae-animated-text__rotator' => '--eae-word-speed: {{VALUE}}ms;',
+				],
+			]
+		);
+
+		$this->add_control(
+			'start_on_view',
+			[
+				'label'       => esc_html__( 'Start When Visible', 'elementify-addons-for-elementor' ),
+				'type'        => Controls_Manager::SWITCHER,
+				'description' => esc_html__( 'Wait until the text scrolls into view.', 'elementify-addons-for-elementor' ),
+			]
+		);
+
+		$this->add_control(
 			'typing_speed',
 			[
 				'label'       => esc_html__( 'Typing Speed (ms)', 'elementify-addons-for-elementor' ),
@@ -285,6 +341,7 @@ class AnimatedText extends Widget_Base {
 				'min'         => 0,
 				'max'         => 1000,
 				'step'        => 10,
+				'condition'   => [ 'animation_type' => 'typing' ],
 				'description' => esc_html__( 'Speed at which typing happens in milliseconds.', 'elementify-addons-for-elementor' ),
 			]
 		);
@@ -298,6 +355,7 @@ class AnimatedText extends Widget_Base {
 				'min'         => 0,
 				'max'         => 1000,
 				'step'        => 10,
+				'condition'   => [ 'animation_type' => 'typing' ],
 				'description' => esc_html__( 'Speed at which backspacing happens in milliseconds.', 'elementify-addons-for-elementor' ),
 			]
 		);
@@ -311,6 +369,7 @@ class AnimatedText extends Widget_Base {
 				'min'         => 0,
 				'max'         => 10000,
 				'step'        => 100,
+				'condition'   => [ 'animation_type' => 'typing' ],
 				'description' => esc_html__( 'Delay before typing starts in milliseconds.', 'elementify-addons-for-elementor' ),
 			]
 		);
@@ -324,6 +383,7 @@ class AnimatedText extends Widget_Base {
 				'min'         => 0,
 				'max'         => 10000,
 				'step'        => 100,
+				'condition'   => [ 'animation_type' => 'typing' ],
 				'description' => esc_html__( 'Delay before backspacing in milliseconds.', 'elementify-addons-for-elementor' ),
 			]
 		);
@@ -343,6 +403,7 @@ class AnimatedText extends Widget_Base {
 			[
 				'label'     => esc_html__( 'Show Cursor', 'elementify-addons-for-elementor' ),
 				'type'      => Controls_Manager::SWITCHER,
+				'condition' => [ 'animation_type' => 'typing' ],
 				'default'   => 'yes',
 				'separator' => 'before',
 			]
@@ -353,6 +414,7 @@ class AnimatedText extends Widget_Base {
 			[
 				'label'     => esc_html__( 'Fade Out Effect', 'elementify-addons-for-elementor' ),
 				'type'      => Controls_Manager::SWITCHER,
+				'condition' => [ 'animation_type' => 'typing' ],
 				'separator' => 'before',
 			]
 		);
@@ -364,6 +426,7 @@ class AnimatedText extends Widget_Base {
 				'type'        => Controls_Manager::SWITCHER,
 				'default'     => 'yes',
 				'description' => esc_html__( 'Only backspace what doesn\'t match the next string', 'elementify-addons-for-elementor' ),
+				'condition'   => [ 'animation_type' => 'typing' ],
 				'separator'   => 'before',
 			]
 		);
@@ -483,8 +546,9 @@ class AnimatedText extends Widget_Base {
 		$this->start_controls_section(
 			'style_cursor_section',
 			[
-				'label' => esc_html__( 'Cursor', 'elementify-addons-for-elementor' ),
-				'tab'   => Controls_Manager::TAB_STYLE,
+				'label'     => esc_html__( 'Cursor', 'elementify-addons-for-elementor' ),
+				'tab'       => Controls_Manager::TAB_STYLE,
+				'condition' => [ 'animation_type' => 'typing' ],
 			]
 		);
 
@@ -550,22 +614,29 @@ class AnimatedText extends Widget_Base {
 	 */
 	protected function prepare_animation_settings( array $settings ): array {
 		return [
-			'strings'        => array_filter(
-				array_map(
-					function ( $item ) {
-						return ! empty( $item['text'] ) ? $this->sanitize_text( $item['text'] ) : '';
-					},
-					$settings['strings']
+			// array_values: a list, also when an empty phrase is skipped (otherwise it encodes as an object).
+			'strings'          => array_values(
+				array_filter(
+					array_map(
+						function ( $item ) {
+							return ! empty( $item['text'] ) ? $this->sanitize_text( $item['text'] ) : '';
+						},
+						$settings['strings']
+					),
+					static fn( string $phrase ): bool => '' !== $phrase
 				)
 			),
-			'typeSpeed'      => absint( $settings['typing_speed'] ),
-			'backSpeed'      => absint( $settings['back_speed'] ),
-			'startDelay'     => absint( $settings['start_delay'] ),
-			'backDelay'      => absint( $settings['back_delay'] ),
-			'showCursor'     => ! empty( $settings['cursor'] ),
-			'loop'           => ! empty( $settings['loop'] ),
-			'fadeOut'        => ! empty( $settings['fade_out'] ),
-			'smartBackspace' => ! empty( $settings['smart_backspace'] ),
+			'animation'        => in_array( $settings['animation_type'] ?? 'typing', [ 'typing', 'slide', 'fade', 'zoom', 'flip', 'clip' ], true ) ? ( $settings['animation_type'] ?? 'typing' ) : 'typing',
+			'rotationDuration' => absint( $settings['rotation_duration'] ?? 2500 ),
+			'startOnView'      => ! empty( $settings['start_on_view'] ),
+			'typeSpeed'        => absint( $settings['typing_speed'] ),
+			'backSpeed'        => absint( $settings['back_speed'] ),
+			'startDelay'       => absint( $settings['start_delay'] ),
+			'backDelay'        => absint( $settings['back_delay'] ),
+			'showCursor'       => ! empty( $settings['cursor'] ),
+			'loop'             => ! empty( $settings['loop'] ),
+			'fadeOut'          => ! empty( $settings['fade_out'] ),
+			'smartBackspace'   => ! empty( $settings['smart_backspace'] ),
 		];
 	}
 
@@ -592,8 +663,9 @@ class AnimatedText extends Widget_Base {
 		$this->add_render_attribute(
 			'eae-wrapper',
 			[
-				'class'         => 'eae-animated-text',
-				'data-settings' => wp_json_encode( $animation_settings ),
+				'class'          => 'eae-animated-text',
+				'data-settings'  => wp_json_encode( $animation_settings ),
+				'data-animation' => $animation_settings['animation'],
 			]
 		);
 
@@ -617,9 +689,19 @@ class AnimatedText extends Widget_Base {
 					</span>
 				<?php endif; ?>
 
-				<span class="eae-animated-text__typed-wrapper">
-					<span class="eae-animated-text__typed eae-animated-text--dynamic-text"></span>
+				<?php // The animation is decorative: screen readers and search engines get every phrase below. ?>
+				<span class="eae-animated-text__typed-wrapper" aria-hidden="true">
+					<?php if ( 'typing' === $animation_settings['animation'] ) : ?>
+						<span class="eae-animated-text__typed eae-animated-text--dynamic-text"><?php echo esc_html( $animation_settings['strings'][0] ); ?></span>
+					<?php else : ?>
+						<span class="eae-animated-text__rotator eae-animated-text--dynamic-text">
+							<?php foreach ( $animation_settings['strings'] as $i => $phrase ) : ?>
+								<span class="eae-animated-text__word<?php echo 0 === $i ? ' is-active' : ''; ?>"><?php echo esc_html( $phrase ); ?></span>
+							<?php endforeach; ?>
+						</span>
+					<?php endif; ?>
 				</span>
+				<span class="elementor-screen-only"><?php echo esc_html( implode( ', ', $animation_settings['strings'] ) ); ?></span>
 
 				<?php if ( $suffix ) : ?>
 					<span class="eae-animated-text__suffix eae-animated-text--plain-text">

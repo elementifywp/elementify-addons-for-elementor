@@ -1,3 +1,5 @@
+@use "../abstracts/motion";
+
 /*--------------------------------------------------------------
 # Form Styler
 --------------------------------------------------------------*/
@@ -40,12 +42,14 @@
         position: relative;
         margin-right: 8px !important;
     }
+    // --e-a-btn-bg only exists in Elementor's editor; on the site the button
+    // was white text on nothing. Fall back to the site's accent colour.
     input[type="submit"] {
-        background: var(--e-a-btn-bg);
+        background: var(--e-a-btn-bg, var(--e-global-color-accent, #335cff));
         border-radius: 4px !important;
     }
     input[type="submit"]:hover {
-        background: var(--e-a-btn-bg-hover);
+        background: var(--e-a-btn-bg-hover, var(--e-global-color-accent, #2449d8));
     }
 
     .wpcf7-form .ajax-loader {
@@ -773,3 +777,4 @@
         font-size: 14px;
     }
 }
+@include motion.reduced-motion("eae-form-styler");
