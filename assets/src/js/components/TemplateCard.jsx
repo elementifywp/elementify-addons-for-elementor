@@ -10,7 +10,7 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { Button } from '@wordpress/components';
 import classNames from 'classnames';
-import { FiEye, FiDownload, FiImage, FiStar } from 'react-icons/fi';
+import { IconEye, IconImport, IconImage, IconStar } from './icons';
 
 const toLabel = (slug) =>
 	String(slug)
@@ -48,19 +48,19 @@ const TemplateCard = ({
 					/>
 				) : (
 					<span className="eae-lib-card__noimage">
-						<FiImage aria-hidden="true" />
+						<IconImage />
 					</span>
 				)}
 				{isPro && (
 					<span className="eae-lib-card__badge">
-						<FiStar aria-hidden="true" />
+						<IconStar />
 						{__('Pro', 'elementify-addons-for-elementor')}
 					</span>
 				)}
 				<div className="eae-lib-card__actions">
 					<Button
 						variant="secondary"
-						icon={<FiEye />}
+						icon={<IconEye />}
 						onClick={() => onPreview(template)}
 						disabled={isDisabled}
 						aria-label={sprintf(
@@ -73,7 +73,7 @@ const TemplateCard = ({
 					</Button>
 					<Button
 						variant="primary"
-						icon={<FiDownload />}
+						icon={<IconImport />}
 						onClick={() => onImport(template)}
 						isBusy={isCurrent}
 						disabled={isImporting}

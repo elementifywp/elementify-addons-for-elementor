@@ -113,6 +113,22 @@ $varPrefix: "--at";
     outline-offset: 2px;
     box-shadow: none;
   }
+  // WordPress button styles fill every SVG; these icons are outlines.
+  .eae-lib-svg {
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+
+    &.is-solid {
+      fill: currentColor;
+    }
+  }
+
+  .components-button .eae-lib-svg {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+  }
 }
 
 /* Header ---------------------------------------------------- */
@@ -209,9 +225,9 @@ $varPrefix: "--at";
   border-radius: 8px;
   color: var(--eae-lib-muted);
 
-  svg {
-    width: 18px;
-    height: 18px;
+  .eae-lib-svg {
+    width: 20px;
+    height: 20px;
   }
 
   &:hover:not(:disabled) {
@@ -221,7 +237,8 @@ $varPrefix: "--at";
 }
 
 .eae-lib .eae-lib-back.components-button {
-  gap: 4px;
+  gap: 2px;
+  padding-left: 4px;
   color: var(--eae-lib-text);
   font-weight: 500;
 }
@@ -495,6 +512,11 @@ $varPrefix: "--at";
       padding: 0 14px;
       border-radius: 8px;
       gap: 6px;
+
+      .eae-lib-svg {
+        width: 16px;
+        height: 16px;
+      }
     }
 
     .components-button.is-secondary {

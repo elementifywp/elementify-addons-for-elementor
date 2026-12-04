@@ -28,17 +28,17 @@ import { Modal, Button, Spinner, SearchControl } from '@wordpress/components';
  */
 import InfiniteScroll from 'react-infinite-scroll-component';
 import {
-	FiChevronLeft,
-	FiDownload,
-	FiX,
-	FiRefreshCw,
-	FiLayout,
-	FiBox,
-	FiMonitor,
-	FiTablet,
-	FiSmartphone,
-	FiInbox,
-} from 'react-icons/fi';
+	IconBack,
+	IconImport,
+	IconClose,
+	IconRefresh,
+	IconPages,
+	IconBlocks,
+	IconDesktop,
+	IconTablet,
+	IconMobile,
+	IconEmpty,
+} from '../components/icons';
 
 /**
  * Internal dependencies
@@ -53,12 +53,12 @@ const TYPES = [
 	{
 		slug: 'section',
 		label: __('Blocks', 'elementify-addons-for-elementor'),
-		icon: FiBox,
+		icon: IconBlocks,
 	},
 	{
 		slug: 'page',
 		label: __('Pages', 'elementify-addons-for-elementor'),
-		icon: FiLayout,
+		icon: IconPages,
 	},
 ];
 
@@ -66,19 +66,19 @@ const VIEWPORTS = [
 	{
 		slug: 'desktop',
 		label: __('Desktop', 'elementify-addons-for-elementor'),
-		icon: FiMonitor,
+		icon: IconDesktop,
 		width: '100%',
 	},
 	{
 		slug: 'tablet',
 		label: __('Tablet', 'elementify-addons-for-elementor'),
-		icon: FiTablet,
+		icon: IconTablet,
 		width: '768px',
 	},
 	{
 		slug: 'mobile',
 		label: __('Mobile', 'elementify-addons-for-elementor'),
-		icon: FiSmartphone,
+		icon: IconMobile,
 		width: '375px',
 	},
 ];
@@ -371,7 +371,7 @@ const TemplateImporter = ({ isOpen = true, onClose }) => {
 					<>
 						<Button
 							className="eae-lib-back"
-							icon={<FiChevronLeft />}
+							icon={<IconBack />}
 							onClick={closePreview}
 						>
 							{__(
@@ -436,7 +436,7 @@ const TemplateImporter = ({ isOpen = true, onClose }) => {
 										: changeType(item.slug)
 								}
 							>
-								<ItemIcon aria-hidden="true" />
+								<ItemIcon />
 								{!isPreview && <span>{item.label}</span>}
 							</button>
 						);
@@ -449,7 +449,7 @@ const TemplateImporter = ({ isOpen = true, onClose }) => {
 					<Button
 						variant="primary"
 						className="eae-lib-import"
-						icon={importingId ? <Spinner /> : <FiDownload />}
+						icon={importingId ? <Spinner /> : <IconImport />}
 						onClick={() => importTemplate(previewTemplate)}
 						disabled={!!importingId}
 						isBusy={!!importingId}
@@ -464,7 +464,7 @@ const TemplateImporter = ({ isOpen = true, onClose }) => {
 				) : (
 					<Button
 						className="eae-lib-icon-btn"
-						icon={<FiRefreshCw />}
+						icon={<IconRefresh />}
 						label={__(
 							'Refresh library',
 							'elementify-addons-for-elementor'
@@ -475,7 +475,7 @@ const TemplateImporter = ({ isOpen = true, onClose }) => {
 				)}
 				<Button
 					className="eae-lib-icon-btn"
-					icon={<FiX />}
+					icon={<IconClose />}
 					label={__('Close', 'elementify-addons-for-elementor')}
 					onClick={onClose}
 				/>
@@ -488,7 +488,7 @@ const TemplateImporter = ({ isOpen = true, onClose }) => {
 			<span>{error}</span>
 			<Button
 				className="eae-lib-icon-btn"
-				icon={<FiX />}
+				icon={<IconClose />}
 				label={__('Dismiss', 'elementify-addons-for-elementor')}
 				onClick={() => setError(null)}
 			/>
@@ -535,7 +535,7 @@ const TemplateImporter = ({ isOpen = true, onClose }) => {
 		const filteredOut = searchTerm || selectedCategory !== 'all';
 		results = (
 			<div className="eae-lib-empty">
-				<FiInbox aria-hidden="true" />
+				<IconEmpty />
 				<p>
 					{filteredOut
 						? __(
